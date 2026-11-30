@@ -1,0 +1,7 @@
+run 46495841271 attempt 1 sha 2d135a49090d280ae87ed196ea447c77d73c6d42 status failure
+Mon Nov 30 19:42:34 UTC 2026
+6068: 1413 |                                             "(kcdata_memcpy error: %d, length: %ld)\n",
+6074: 1418 |                                     "(os_reason_alloc_buffer error: %d, kcdata error: %d, length: %ld)\n",
+7513: 1364 |                 IOLog("IOPolledFilePollersSetup for corefile failed with error: 0x%x\n", err);
+152291: 1386 |                 NETEM_LOG(LOG_ERR, "| error: invalid scheduler model %d",
+152302: 1392 |                 NETEM_LOG(LOG_ERR, "| error: corruption_p %d > %d",
