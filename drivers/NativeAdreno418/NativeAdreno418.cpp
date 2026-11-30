@@ -370,7 +370,7 @@ bool NativeAdreno418::branchOn(uint32_t byteOffset, const char *name)
         IOLog("NativeAdreno418: %s already running (0x%08x)\n", name, before);
         return true;
     }
-    writeMmss(byteOffset, before | lumia950::kBranchEnable);
+    writeMmss(byteOffset, before | kBranchEnable);
     for (uint32_t polls = 0; polls < 100000; ++polls) {
         const uint32_t now = readMmss(byteOffset);
         if (!(now & (1u << 31))) {
@@ -405,9 +405,9 @@ bool NativeAdreno418::powerCold()
     checkpoint("rung 2: un-collapsing the GX domain");
     if (!gdscOn(lumia950::kGdscrGxOffset, "gdsc_oxili_gx")) { return false; }
     checkpoint("rung 2: enabling the branch clocks");
-    if (!branchOn(lumia950::kAhbClockOffset, "oxilicx_ahb")) { return false; }
-    if (!branchOn(lumia950::kCoreClockOffset, "oxili_gfx3d")) { return false; }
-    if (!branchOn(lumia950::kTimerClockOffset, "rbbmtimer")) { return false; }
+    if (!branchOn(kAhbClockOffset, "oxilicx_ahb")) { return false; }
+    if (!branchOn(kCoreClockOffset, "oxili_gfx3d")) { return false; }
+    if (!branchOn(kTimerClockOffset, "rbbmtimer")) { return false; }
     checkpoint("rung 2: reading the revision registers again");
     return identify();
 }

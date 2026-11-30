@@ -4,6 +4,7 @@
 
 #include <IOKit/IOLib.h>
 #include <IOKit/IOMemoryDescriptor.h>
+#include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IOService.h>
 #include "GpuIo.h"
 #include "BoardConstants.h"
@@ -94,7 +95,7 @@ private:
     static void bringUpThread(void *self, wait_result_t);
 
     adreno::CommandHardware hardware_ = {};
-    IOMemoryDescriptor *ringMemory_ = nullptr;
+    IOBufferMemoryDescriptor *ringMemory_ = nullptr;
     volatile uint32_t *ring_ = nullptr;      // the CP ring, write combined
     volatile uint32_t *store_ = nullptr;     // the store page after it
     uint32_t ringPhys_ = 0, storePhys_ = 0;
