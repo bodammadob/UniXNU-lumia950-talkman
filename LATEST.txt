@@ -1,0 +1,8 @@
+run 46470798558 attempt 1 sha d0c2e707883fc787fbfad0f14a3b753cce60c43a status success
+Mon Nov 30 17:27:52 UTC 2026
+6068: 1413 |                                             "(kcdata_memcpy error: %d, length: %ld)\n",
+6074: 1418 |                                     "(os_reason_alloc_buffer error: %d, kcdata error: %d, length: %ld)\n",
+7513: 1364 |                 IOLog("IOPolledFilePollersSetup for corefile failed with error: 0x%x\n", err);
+152832: 1386 |                 NETEM_LOG(LOG_ERR, "| error: invalid scheduler model %d",
+152843: 1392 |                 NETEM_LOG(LOG_ERR, "| error: corruption_p %d > %d",
+adb5d331277f20d28466868c38e47ec7ab44e5ec7f1423aebeeb78cb61e23dc8  /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/kernel/kernel.macho
