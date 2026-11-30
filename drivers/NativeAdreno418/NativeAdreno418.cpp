@@ -358,7 +358,7 @@ bool NativeAdreno418::raiseRail(uint8_t sid, uint16_t base)
         }
         IOLog("NativeAdreno418: graphics rail enabled\n");
     }
-    uint8_t status = 0;
+    status = 0;
     for (uint32_t polls = 0; polls < 2000; ++polls) {
         if (!native_spmi_read(sid, base + lumia950::kGfxRailStatus, &status)) { return false; }
         if (status & 1) {
