@@ -14,7 +14,9 @@
 // this one: a client that binds a half driver is worse than a client that finds
 // none and renders on the CPU.
 #include <IOKit/IOLib.h>
+#include <IOKit/IOBufferMemoryDescriptor.h>
 #include <libkern/libkern.h>
+#include <kern/thread.h>
 
 #include "NativeAdreno418.h"
 #include "AdrenoCore.h"
