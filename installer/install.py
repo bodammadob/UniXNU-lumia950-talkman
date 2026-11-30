@@ -60,9 +60,11 @@ import partition  # noqa: E402
 from phone import CACHE_PAYLOADS, Phone, PhoneError  # noqa: E402
 
 STAGES = ["preflight", "backup", "partition", "fetch", "root", "write", "stage", "esp", "kernel"]
-# The Lumia 950 XL's hardware name, from lk2nd's device tree. ro.product.device is no use: LineageOS
-# builds for this phone may spoof another model there (ours says "redfin", a Pixel 5).
-DEVICES = {"cityman"}
+# The hardware names, from the boot chain's device tree. ro.product.device is no use: LineageOS
+# builds for these phones may spoof another model there. The 950 XL (cityman) reports "cityman";
+# the Lumia 950 (talkman) runs the bullhead (Nexus 5X, the same SoC) LineageOS build and its lk1st
+# reports "bullhead".
+DEVICES = {"cityman", "bullhead"}
 SHIM_PATH = "\\Windows\\System32\\BOOT\\BootShimAA64.efi"
 ENTRY_NAME = "iOS (UEFI)"
 BCD_ON_ESP = "EFI/Microsoft/BOOT/BCD"
@@ -229,8 +231,8 @@ def stage_preflight(ctx: Context) -> None:
     ctx.log(f"  phone: {model or '?'} ({device}), Android "
             f"{ctx.phone.getprop('ro.build.version.release')}, serial {ctx.state['serial']}")
     if device not in DEVICES and not ctx.args.any_device:
-        raise InstallError(f"this phone reports {device!r}; the installer is for the Lumia 950 XL "
-                           f"({', '.join(sorted(DEVICES))})")
+        raise InstallError(f"this phone reports {device!r}; the installer is for the Lumia 950 and "
+                           f"Lumia 950 XL ({', '.join(sorted(DEVICES))})")
     missing = [t for t in ("sgdisk", "blockdev", "sha256sum", "md5sum", "gzip", "dd", "tar")
                if not ctx.phone.has(t)]
     if missing:

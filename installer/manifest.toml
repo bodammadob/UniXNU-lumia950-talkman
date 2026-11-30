@@ -44,12 +44,14 @@ sha256 = "889e838319619c10f5f7f6ef25f9ff2a3a652a3c078803038ba678efa1201b79"
 # The ADT generator reads the decompressed payload (board.toml [payload.adt] iphone_identity).
 payload_sha256 = "8e1faf71def6d4e1dbef4df9da4e2b6c975a9fa7b68831a4be50e0609bdaf407"
 
-# Lumia950XLPkg 2.24b, the UEFI that BootShim loads from \UEFI.elf on EFIESP.
+# Lumia950XLPkg 2.24b, the UEFI that BootShim loads from \UEFI.elf on EFIESP. This branch is the
+# talkman line, so the MSM8992 (Lumia 950) build; the 950 XL zip pins the same release's MSM8994
+# member (UEFI.elf 3a8b7a2a..., zip b92c3434...).
 [uefi]
-url = "https://github.com/WOA-Project/Lumia950XLPkg/releases/download/2.24b/MSM8994.UEFI.Lumia.950.XL.zip"
-sha256 = "b92c3434ae5bd1d826b8127eae8fed604a8f83d2ba104e3672c8d9e0e4617275"
-member = "MSM8994 UEFI (Lumia 950 XL)/ELF/UEFI.elf"
-member_sha256 = "3a8b7a2a68213f83ec735319d82b304b66fc1909956840a9e6092becc1122eea"
+url = "https://github.com/WOA-Project/Lumia950XLPkg/releases/download/2.24b/MSM8992.UEFI.Lumia.950.zip"
+sha256 = "80104bd273d34365add263d80198386b0d406f3a4ff32df9a351073e118b84cc"
+member = "MSM8992 UEFI (Lumia 950)/ELF/UEFI.elf"
+member_sha256 = "00420de94f7a1ff3d2056c51ba856298cec10655c9840341114c518f19410c9f"
 
 # LumiaWOA's Boot Shim, Azure DevOps build 174 (kept forever). The 2018 GitHub release of
 # imbushuo/boot-shim predates UEFI 2.x and only shows "Preloader needs upgrade". Azure builds the
@@ -66,7 +68,9 @@ sha256 = "5d952d9ec7045c7e4369e108938cf6145381ed23817f983aad26f3c3990a1abc"
 
 # The prebuilt kernel and boot menu (installer/make-release.py). --release-zip uses a local build
 # instead.
+# The talkman release: the CI-built 16.7.16 kernel for the 950 (six CPUs, NativeTouch and
+# NativeCpuClock on the Lumia values) and the menu, packaged with installer/make-release.py.
 [release]
-tag = "2026.11.01"
-url = "https://github.com/shrimpapplepro/UniXNU-lumia950xl/releases/download/2026.11.01/unixnu-lumia950xl-2026.11.01.zip"
-sha256 = "f991b80e1cf95e8eb48a57540e630ca465c933eb52243e0c8e87f2fb8e5adf63"
+tag = "2026.11.30-talkman.1"
+url = "https://github.com/bodammadob/UniXNU-suzuran/releases/download/2026.11.30-talkman.1/unixnu-lumia950-2026.11.30-talkman.1.zip"
+sha256 = "ba8d90e174f5f44e7554679741324576ff65355accf9aa6647af1d59768eb6b2"
