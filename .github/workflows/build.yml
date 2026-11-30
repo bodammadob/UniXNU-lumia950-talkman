@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main, suzuran]
+    branches: [main, suzuran, talkman]
   pull_request:
   workflow_dispatch:
     # Both manual jobs are long (edk2 and the macOS Xcode build) and are wanted
