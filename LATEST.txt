@@ -1,0 +1,3 @@
+run 46455600683 attempt 1 sha 5f2c8ed944883841bdd617afb0faaa141cd319e7 status failure
+Mon Nov 30 15:56:49 UTC 2026
+77:error: corrupt patch at /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/patches/xnu-8796/zzv-aes-shim.patch:335

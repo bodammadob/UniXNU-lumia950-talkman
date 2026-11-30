@@ -1,0 +1,36 @@
+== submodules /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/unixnu
+== tree /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree
+== kernel: XNU
+== kernel: bootstrap pass for the compile records
++ bash /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/scripts/build-xnu-4k-baseline.sh
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers/Availability.h -> ../../../../../../../usr/include/Availability.h
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers/AvailabilityInternal.h -> ../../../../../../../usr/include/AvailabilityInternal.h
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers/AvailabilityInternalLegacy.h -> ../../../../../../../usr/include/AvailabilityInternalLegacy.h
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers/AvailabilityMacros.h -> ../../../../../../../usr/include/AvailabilityMacros.h
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers/AvailabilityVersions.h -> ../../../../../../../usr/include/AvailabilityVersions.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include/dyld/VersionMap.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include/dyld/for_dyld_priv.inc
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include/AvailabilityInternalPrivate.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include/AvailabilityProhibitedInternal.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include/os_availability_private.modulemap
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include/AvailabilityPrivate.modulemap
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/os/availability.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/Availability.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/AvailabilityInternal.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/AvailabilityInternalLegacy.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/AvailabilityMacros.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/AvailabilityVersions.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/os_availability.modulemap
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/libexec/availability.pl
+skip zzz-boot-progress: the 8796 console has no vc_progress hook and no sleh.c; the boot screen is a 10063 feature
+skip zzy-staged-system-apps: builds on the owner Data mount this line does not have
+skip zzy-native-gpu-addon-mount: builds on the owner Data mount this line does not have
+skip offline-owner-systemos-mount: the owner chain, cryptex policy and its kern_exec hooks are 10063 only
+skip pgz-aligned-validation: XNU 8796 has no page-guard zones; zone_id_require_aligned does not exist
+skip public-entitlements-header: the 8796 necp client includes CodeSignature/Entitlements.h, not CoreEntitlements
+skip published-freezer-condition: the 8796 freezer has no FREEZE_ENABLED_DEFAULT flag to repair
+skip zzy-native-gpu-addon-mount: builds on the owner Data mount this line does not have
+skip zzy-staged-system-apps: builds on the owner Data mount this line does not have
+skip zzz-boot-progress: the 8796 console has no vc_progress hook and no sleh.c; the boot screen is a 10063 feature
+error: corrupt patch at /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/patches/xnu-8796/zzv-aes-shim.patch:335
+unixnu: bash failed (128); full log: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/logs/kernel-bootstrap.log

@@ -1,0 +1,77 @@
+Cloning into '.cache/xnu-work'...
+Updating files:  42% (2106/4996)Updating files:  43% (2149/4996)Updating files:  44% (2199/4996)Updating files:  45% (2249/4996)Updating files:  46% (2299/4996)Updating files:  47% (2349/4996)Updating files:  48% (2399/4996)Updating files:  49% (2449/4996)Updating files:  50% (2498/4996)Updating files:  51% (2548/4996)Updating files:  52% (2598/4996)Updating files:  53% (2648/4996)Updating files:  54% (2698/4996)Updating files:  55% (2748/4996)Updating files:  56% (2798/4996)Updating files:  57% (2848/4996)Updating files:  58% (2898/4996)Updating files:  59% (2948/4996)Updating files:  60% (2998/4996)Updating files:  61% (3048/4996)Updating files:  62% (3098/4996)Updating files:  63% (3148/4996)Updating files:  64% (3198/4996)Updating files:  65% (3248/4996)Updating files:  66% (3298/4996)Updating files:  67% (3348/4996)Updating files:  68% (3398/4996)Updating files:  69% (3448/4996)Updating files:  70% (3498/4996)Updating files:  71% (3548/4996)Updating files:  72% (3598/4996)Updating files:  73% (3648/4996)Updating files:  74% (3698/4996)Updating files:  75% (3747/4996)Updating files:  76% (3797/4996)Updating files:  77% (3847/4996)Updating files:  78% (3897/4996)Updating files:  79% (3947/4996)Updating files:  79% (3994/4996)Updating files:  80% (3997/4996)Updating files:  81% (4047/4996)Updating files:  82% (4097/4996)Updating files:  83% (4147/4996)Updating files:  84% (4197/4996)Updating files:  85% (4247/4996)Updating files:  86% (4297/4996)Updating files:  87% (4347/4996)Updating files:  88% (4397/4996)Updating files:  89% (4447/4996)Updating files:  90% (4497/4996)Updating files:  91% (4547/4996)Updating files:  92% (4597/4996)Updating files:  93% (4647/4996)Updating files:  94% (4697/4996)Updating files:  95% (4747/4996)Updating files:  96% (4797/4996)Updating files:  97% (4847/4996)Updating files:  98% (4897/4996)Updating files:  99% (4947/4996)Updating files: 100% (4996/4996)Updating files: 100% (4996/4996), done.
+/usr/local/bin/cmake  -GNinja 	-DCMAKE_MAKE_PROGRAM=/usr/local/bin/ninja -DSRCROOT=/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/feeds/AvailabilityVersions-1c8ff76f -DOBJROOT=/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/build/availability		\
+											-DSYMROOT=/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/build/availability -DDSTROOT=/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot -DDRIVERKIT=0														\
+											-DSYSTEM_PREFIX= -DCONFIG_EXCLAVEKIT=0											\
+											-DCONFIG_EXCLAVECORE=0 -DINSTALL_KERNEL_HEADERS="1" \
+											-S /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/feeds/AvailabilityVersions-1c8ff76f -B /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/build/availability
+-- SRCROOT="/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/feeds/AvailabilityVersions-1c8ff76f"
+-- DSTROOT="/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot"
+-- OBJROOT="/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/build/availability"
+-- SYMROOT="/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/build/availability"
+-- APPLE_INTERNAL="/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/AppleInternal"
+-- CMAKE_CURRENT_BINARY_DIR="/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/build/availability"
+-- USR_LOCAL_LIBEXEC="/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/libexec"
+-- USR_LOCAL_INCLUDE="/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include"
+-- USR_INCLUDE="/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include"
+-- RUNTIME="/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/Runtime/usr/include"
+-- RUNTIME_LOCAL="/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/Runtime/usr/local/include"
+-- CONFIG_EXCLAVEKIT="0"
+-- CONFIG_EXCLAVECORE="0"
+-- DRIVERKIT="0"
+-- Configuring done (0.3s)
+-- Generating done (0.0s)
+-- Build files have been written to: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/build/availability
+/usr/local/bin/ninja -C /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/build/availability install
+ninja: Entering directory `/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/build/availability'
+ninja: warning: Ignoring jobserver: Pipe-based protocol is not supported! [ --jobserver-fds=3,4 -j -- NINJA=/usr/local/bin/ninja CMAKE=/usr/local/bin/cmake DSTROOT=/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot SYMROOT=/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/build/availability OBJROOT=/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/build/availability]
+[1/15] Generating os_availability_private.modulemap
+[2/15] Generating os_availability.modulemap
+[3/15] Generating AvailabilityPrivate.modulemap
+[4/15] Generating availability
+[5/15] Generating AvailabilityInternal.h
+[6/15] Generating AvailabilityMacros.h
+[7/15] Generating AvailabilityInternalPrivate.h
+[8/15] Generating Availability.h
+[9/15] Generating AvailabilityProhibitedInternal.h
+[10/15] Generating AvailabilityInternalLegacy.h
+[11/15] Generating VersionMap.h
+[12/15] Generating AvailabilityVersions.h
+[13/15] Generating os_availability.h
+[14/15] Generating for_dyld_priv.inc
+[14/15] Install the project...
+-- Install configuration: ""
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/AppleInternal
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/PrivateHeaders/AvailabilityInternalPrivate.h -> ../../../../../../../usr/local/include/AvailabilityInternalPrivate.h
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/PrivateHeaders/AvailabilityProhibitedInternal.h -> ../../../../../../../usr/local/include/AvailabilityProhibitedInternal.h
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers/os/availability.h -> ../../../../../../../../usr/include/os/availability.h
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers/Availability.h -> ../../../../../../../usr/include/Availability.h
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers/AvailabilityInternal.h -> ../../../../../../../usr/include/AvailabilityInternal.h
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers/AvailabilityInternalLegacy.h -> ../../../../../../../usr/include/AvailabilityInternalLegacy.h
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers/AvailabilityMacros.h -> ../../../../../../../usr/include/AvailabilityMacros.h
+-- Created symlink: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers/AvailabilityVersions.h -> ../../../../../../../usr/include/AvailabilityVersions.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include/dyld/VersionMap.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include/dyld/for_dyld_priv.inc
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include/AvailabilityInternalPrivate.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include/AvailabilityProhibitedInternal.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include/os_availability_private.modulemap
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/include/AvailabilityPrivate.modulemap
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/os/availability.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/Availability.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/AvailabilityInternal.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/AvailabilityInternalLegacy.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/AvailabilityMacros.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/AvailabilityVersions.h
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/include/os_availability.modulemap
+-- Installing: /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/fakeroot/usr/local/libexec/availability.pl
+skip zzz-boot-progress: the 8796 console has no vc_progress hook and no sleh.c; the boot screen is a 10063 feature
+skip zzy-staged-system-apps: builds on the owner Data mount this line does not have
+skip zzy-native-gpu-addon-mount: builds on the owner Data mount this line does not have
+skip offline-owner-systemos-mount: the owner chain, cryptex policy and its kern_exec hooks are 10063 only
+skip pgz-aligned-validation: XNU 8796 has no page-guard zones; zone_id_require_aligned does not exist
+skip public-entitlements-header: the 8796 necp client includes CodeSignature/Entitlements.h, not CoreEntitlements
+skip published-freezer-condition: the 8796 freezer has no FREEZE_ENABLED_DEFAULT flag to repair
+skip zzy-native-gpu-addon-mount: builds on the owner Data mount this line does not have
+skip zzy-staged-system-apps: builds on the owner Data mount this line does not have
+skip zzz-boot-progress: the 8796 console has no vc_progress hook and no sleh.c; the boot screen is a 10063 feature
+error: corrupt patch at /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/patches/xnu-8796/zzv-aes-shim.patch:335
