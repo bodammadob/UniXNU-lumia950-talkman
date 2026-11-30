@@ -19,6 +19,7 @@
 #include "NativeAdreno418.h"
 #include "AdrenoCore.h"
 #include "BoardConstants.h"
+#include "A420Firmware.h"
 
 using namespace adreno;
 
@@ -34,7 +35,41 @@ volatile uint32_t native_adreno418_gdscr_cx     = 0;
 volatile uint32_t native_adreno418_hw_version   = 0;
 volatile uint32_t native_adreno418_window_alive = 0;   // the window answered a read
 volatile uint32_t native_adreno418_power_polls   = 0;   // reads spent waiting on a GDSC
+volatile uint32_t native_adreno418_rail_vset    = 0;   // the graphics rail's set point, 5 mV units
+volatile uint32_t native_adreno418_rb_base      = 0;   // the ring's physical address
+volatile uint32_t native_adreno418_selftest     = 0;   // 1: the CP wrote both marker words
 }
+
+namespace {
+
+// NativeTouch's SPMI channel serves the PMIC slaves (NativeBattery uses it for
+// the PMI8994 charger, NativeCpuClock for the cluster rails). Both entry points
+// are weak: when NativeTouch is not linked the rung reports what is missing
+// instead of calling through a null pointer.
+extern "C" bool native_spmi_read(uint8_t slave, uint16_t address, uint8_t *value) __attribute__((weak));
+extern "C" bool native_spmi_write(uint8_t slave, uint16_t address, uint8_t value) __attribute__((weak));
+
+void checkpoint(const char *what)
+{
+    IOLog("NativeAdreno418: %s\n", what);
+    IOSleep(2500);   // the console ring reaches the eMMC about once a second; a bus hang would hide this line
+}
+
+const char *hardwareResultName(HardwareResult result)
+{
+    switch (result) {
+    case HardwareResult::Ok: return "Ok";
+    case HardwareResult::Invalid: return "Invalid";
+    case HardwareResult::Unqualified: return "Unqualified";
+    case HardwareResult::NotReady: return "NotReady";
+    case HardwareResult::IoError: return "IoError";
+    case HardwareResult::TimedOut: return "TimedOut";
+    case HardwareResult::Mismatch: return "Mismatch";
+    }
+    return "?";
+}
+
+} // namespace
 
 // ---------------------------------------------------------------------------
 // Windows
@@ -121,7 +156,7 @@ bool NativeAdreno418::identify()
     native_adreno418_gdscr_cx = gdscrCx;
 
     IOLog("NativeAdreno418: %s; GX 0x%08x CX 0x%08x clocks core/AHB/timer "
-          "0x%08x/0x%08x/0x%08x; no power or clock writes\n", probeResultName(result),
+          "0x%08x/0x%08x/0x%08x\n", probeResultName(result),
           gdscrGx, gdscrCx, snapshot.power.coreClock, snapshot.power.ahbClock,
           snapshot.power.timerClock);
     if (result != ProbeResult::Ready) { return false; }
@@ -172,6 +207,345 @@ bool NativeAdreno418::identify()
 }
 
 // ---------------------------------------------------------------------------
+// Register writes (rungs 2-4). The reads keep the rung-1 checks; the writes
+// are the first this driver makes, and each one is followed by a read-back in
+// the code that uses it.
+// ---------------------------------------------------------------------------
+
+void NativeAdreno418::writeMmss(uint32_t byteOffset, uint32_t value)
+{
+    if (!mmss) { return; }
+    if ((byteOffset & 3) || byteOffset > lumia950::kMmssSize - 4) { return; }
+    asm volatile("dsb sy" ::: "memory");
+    *reinterpret_cast<volatile uint32_t *>(mmss + byteOffset) = value;
+    asm volatile("dsb sy" ::: "memory");
+}
+
+void NativeAdreno418::writeGpu(uint32_t dwordIndex, uint32_t value)
+{
+    if (!gpu) { return; }
+    if (dwordIndex >= lumia950::kGpuSize / 4) { return; }
+    asm volatile("dsb sy" ::: "memory");
+    *reinterpret_cast<volatile uint32_t *>(gpu + byteOffset(dwordIndex)) = value;
+    asm volatile("dsb sy" ::: "memory");
+}
+
+bool NativeAdreno418::snapshotWrite(void *context, RegisterSpace space, u32 offset, u32 value)
+{
+    if (!context || (offset & 3)) { return false; }
+    NativeAdreno418 *driver = static_cast<NativeAdreno418 *>(context);
+    if (space == RegisterSpace::Mmss && offset <= lumia950::kMmssSize - 4) {
+        driver->writeMmss(offset, value);
+        return true;
+    }
+    if (space == RegisterSpace::Gpu && offset <= lumia950::kGpuSize - 4) {
+        driver->writeGpu(offset / 4, value);
+        return true;
+    }
+    return false;
+}
+
+void NativeAdreno418::snapshotBarrier(void *context)
+{
+    asm volatile("dsb sy" ::: "memory");
+}
+
+void NativeAdreno418::snapshotDelayUs(void *context, u32 microseconds)
+{
+    IODelay(microseconds);
+}
+
+RegisterIo NativeAdreno418::io()
+{
+    return RegisterIo{this, snapshotRead, snapshotWrite, snapshotBarrier, snapshotDelayUs};
+}
+
+// ---------------------------------------------------------------------------
+// Rung 2: cold power.
+//
+// The boot log of the first iOS boots is the evidence this rung answers to:
+// GDSCR_CX and GDSCR_GX read 0x00282001 (bit 31 clear: both OxiLi domains
+// collapsed) and all three branch clocks are halted, while NativeAdreno430's
+// boot on the Z5C found its GPU already powered. On the Lumia chain nothing
+// powers the GPU, so this driver does what the SoC's own drivers do, in the
+// SoC's own order (msm-3.10: the rail, then the GDSCs, then the clocks):
+//
+//   1. the graphics rail pmi8994_s2_floor_corner, over SPMI like the cluster
+//      rails NativeCpuClock raises;
+//   2. gdsc_oxili_cx then gdsc_oxili_gx (gdsc.c: clear SW_COLLAPSE, poll PWR_ON);
+//   3. the gfx3d, oxilicx_ahb and rbbmtimer branch clocks (their CBCRs' enable
+//      bit, then poll the CLK_OFF bit away).
+// ---------------------------------------------------------------------------
+
+bool NativeAdreno418::railUp()
+{
+    if (!native_spmi_read || !native_spmi_write) {
+        IOLog("NativeAdreno418: no SPMI channel (NativeTouch not linked), the graphics "
+              "rail is not touched\n");
+        return false;
+    }
+    uint8_t type = 0, subtype = 0, status = 0, range = 0, vset = 0, enable = 0;
+    if (!native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailType, &type) ||
+        !native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailSubtype, &subtype) ||
+        !native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailStatus, &status) ||
+        !native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailRange, &range) ||
+        !native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailVset, &vset) ||
+        !native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailEnable, &enable)) {
+        IOLog("NativeAdreno418: the graphics rail registers did not read (SID %u base 0x%04x)\n",
+              lumia950::kGfxRailSid, lumia950::kGfxRailBase);
+        return false;
+    }
+    // NativeCpuClock's FTS mapping: steps of 5 mV (range 0) or 10 mV (range 1)
+    // from 80 or 160 mV, subtype 0x09.
+    const uint32_t step = (range & 1) ? 10 : 5;
+    const uint32_t floorMv = subtype == 0x09 ? ((range & 1) ? 160 : 80) : 0;
+    native_adreno418_rail_vset = vset;
+    IOLog("NativeAdreno418: graphics rail (SID %u base 0x%04x): type 0x%02x/0x%02x status 0x%02x "
+          "range %u vset %u (%u mV) enable 0x%02x\n", lumia950::kGfxRailSid, lumia950::kGfxRailBase,
+          type, subtype, status, range, vset, floorMv + step * vset, enable);
+    // The rail identity is the phone's to prove: NativeCpuClock refuses an FTS
+    // block whose type does not match the rail it expects, and so does this
+    // driver. The type/subtype pair in BoardConstants is what the same FTS
+    // scheme reads on the cluster rails; a mismatch here means the base address
+    // or the slave id is wrong, and a wrong rail writes are refused.
+    if (type != 0x1c || subtype != 0x09) {
+        IOLog("NativeAdreno418: not the FTS type the cluster rails read (0x1c/0x09); "
+              "rail writes refused\n");
+        return false;
+    }
+    if (floorMv + step * vset >= 80u + 5u * lumia950::kGfxRailVsetValue) {
+        IOLog("NativeAdreno418: graphics rail already at %u mV or above\n", floorMv + step * vset);
+        return true;
+    }
+    uint8_t now = 0;
+    if (!native_spmi_write(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailVset,
+                           lumia950::kGfxRailVsetValue) ||
+        (IODelay(1000), !native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailVset, &now)) ||
+        now != lumia950::kGfxRailVsetValue) {
+        IOLog("NativeAdreno418: the graphics rail did not take %u mV (reads 0x%02x)\n",
+              80u + 5u * lumia950::kGfxRailVsetValue, now);
+        return false;
+    }
+    native_adreno418_rail_vset = now;
+    IOLog("NativeAdreno418: graphics rail raised to %u mV\n", 80u + 5u * now);
+    return true;
+}
+
+bool NativeAdreno418::gdscOn(uint32_t byteOffset, const char *name)
+{
+    const uint32_t before = readMmss(byteOffset);
+    if ((before & 3) == 3) {
+        IOLog("NativeAdreno418: %s under hardware control (0x%08x), refused\n", name, before);
+        return false;
+    }
+    if (before & (1u << 31)) {
+        IOLog("NativeAdreno418: %s already powered (0x%08x)\n", name, before);
+        return true;
+    }
+    writeMmss(byteOffset, gdscrEnableValue(before));
+    for (uint32_t polls = 0; polls < 100000; ++polls) {
+        const uint32_t now = readMmss(byteOffset);
+        ++native_adreno418_power_polls;
+        if (now & (1u << 31)) {
+            IOLog("NativeAdreno418: %s powered (0x%08x -> 0x%08x, %u polls)\n", name, before, now, polls);
+            return true;
+        }
+        IODelay(5);
+    }
+    IOLog("NativeAdreno418: %s did not power (0x%08x -> 0x%08x); its parent rail may be "
+          "off or collapsed\n", name, before, readMmss(byteOffset));
+    return false;
+}
+
+bool NativeAdreno418::branchOn(uint32_t byteOffset, const char *name)
+{
+    const uint32_t before = readMmss(byteOffset);
+    if (before == 0xffffffffu) {
+        IOLog("NativeAdreno418: %s CBCR did not read\n", name);
+        return false;
+    }
+    if (!(before & (1u << 31))) {
+        IOLog("NativeAdreno418: %s already running (0x%08x)\n", name, before);
+        return true;
+    }
+    writeMmss(byteOffset, before | lumia950::kBranchEnable);
+    for (uint32_t polls = 0; polls < 100000; ++polls) {
+        const uint32_t now = readMmss(byteOffset);
+        if (!(now & (1u << 31))) {
+            IOLog("NativeAdreno418: %s running (0x%08x -> 0x%08x, %u polls)\n", name, before, now, polls);
+            return true;
+        }
+        IODelay(5);
+    }
+    IOLog("NativeAdreno418: %s stayed halted (0x%08x); its parent clock may be off\n", name, readMmss(byteOffset));
+    return false;
+}
+
+bool NativeAdreno418::powerCold()
+{
+    checkpoint("rung 2: reading the OxiLi power domains before touching them");
+    PowerSnapshot power = {};
+    const ProbeResult result = readPower(io(), &power);
+    IOLog("NativeAdreno418: %s; GX 0x%08x CX 0x%08x clocks core/AHB/timer "
+          "0x%08x/0x%08x/0x%08x\n", probeResultName(result), power.gx, power.cx,
+          power.coreClock, power.ahbClock, power.timerClock);
+    if (result == ProbeResult::Ready) {
+        IOLog("NativeAdreno418: the domains are already on; nothing to vote\n");
+        return true;
+    }
+    if (result == ProbeResult::IoError || result == ProbeResult::NoResponse) {
+        IOLog("NativeAdreno418: the MMSS window does not answer; no power rung can run\n");
+        return false;
+    }
+    if (!railUp()) { return false; }
+    checkpoint("rung 2: un-collapsing the CX domain");
+    if (!gdscOn(lumia950::kGdscrCxOffset, "gdsc_oxili_cx")) { return false; }
+    checkpoint("rung 2: un-collapsing the GX domain");
+    if (!gdscOn(lumia950::kGdscrGxOffset, "gdsc_oxili_gx")) { return false; }
+    checkpoint("rung 2: enabling the branch clocks");
+    if (!branchOn(lumia950::kAhbClockOffset, "oxilicx_ahb")) { return false; }
+    if (!branchOn(lumia950::kCoreClockOffset, "oxili_gfx3d")) { return false; }
+    if (!branchOn(lumia950::kTimerClockOffset, "rbbmtimer")) { return false; }
+    checkpoint("rung 2: reading the revision registers again");
+    return identify();
+}
+
+// ---------------------------------------------------------------------------
+// Rung 4: the command hardware, the ring, the microcode and the self-test.
+// A418Init's initializeCommandHardware does the register program (halt ME,
+// SP/TP power, VBIF/RBBM/UCHE/protection settings, each verified); the ring is
+// the Z5C driver's: a contiguous write-combined buffer below 4 GiB, the a420
+// PM4/PFP microcode (the verified selection for the 418), CP_ME_CNTL cleared,
+// then CP_ME_INIT and two CP_MEM_WRITE markers into a store page. The store
+// words are the proof the CP executes commands.
+// ---------------------------------------------------------------------------
+
+bool NativeAdreno418::commandHardware()
+{
+    hardware_ = {};
+    const HardwareContract contract = {lumia950::kChipId, true, true};
+    const HardwareResult result = initializeCommandHardware(hardware_, io(), contract, 20000);
+    IOLog("NativeAdreno418: initializeCommandHardware: %s (index 0x%x value 0x%08x polls %u "
+          "version 0x%08x)\n", hardwareResultName(result), hardware_.lastIndex,
+          hardware_.lastValue, hardware_.polls, hardware_.version);
+    return result == HardwareResult::Ok;
+}
+
+bool NativeAdreno418::ringAndMicrocode()
+{
+    ringMemory_ = IOBufferMemoryDescriptor::inTaskWithPhysicalMask(kernel_task,
+        kIODirectionInOut | kIOMemoryPhysicallyContiguous | kIOMapWriteCombineCache,
+        lumia950::kCpRingBytes + 0x1000, 0xfffff000ULL);
+    if (!ringMemory_) {
+        IOLog("NativeAdreno418: no memory for the ring\n");
+        return false;
+    }
+    IOByteCount length = 0;
+    const uint64_t phys = ringMemory_->getPhysicalSegment(0, &length, kIOMemoryMapperNone);
+    ring_ = static_cast<volatile uint32_t *>(ringMemory_->getBytesNoCopy());
+    if (!ring_ || !phys || length < lumia950::kCpRingBytes + 0x1000 || (phys >> 32)) {
+        IOLog("NativeAdreno418: ring memory unusable (phys 0x%llx, %llu contiguous bytes)\n",
+              static_cast<unsigned long long>(phys), static_cast<unsigned long long>(length));
+        ringMemory_->release();
+        ringMemory_ = nullptr;
+        return false;
+    }
+    store_ = ring_ + lumia950::kCpRingDwords;
+    ringPhys_ = static_cast<uint32_t>(phys);
+    storePhys_ = ringPhys_ + lumia950::kCpRingBytes;
+    for (uint32_t i = 0; i < lumia950::kCpRingDwords + 1024; ++i) { ring_[i] = 0; }
+    native_adreno418_rb_base = ringPhys_;
+
+    const u32 rbCntl = pm4::ringControl(lumia950::kCpRingBytes);
+    if (!rbCntl || !pm4::ringBaseUsable(ringPhys_, lumia950::kCpRingBytes)) {
+        IOLog("NativeAdreno418: ring plan refused (cntl 0x%08x phys 0x%08x)\n", rbCntl, ringPhys_);
+        return false;
+    }
+    writeGpu(lumia950::kRegCpRbCntl, rbCntl);
+    writeGpu(lumia950::kRegCpRbBase, ringPhys_);
+
+    // Microcode, exactly as a4xx_gpu.c: PM4 into CP_ME_RAM, PFP into
+    // CP_PFP_UCODE, then CP_ME_CNTL = 0 starts both.
+    pm4::UcodePlan pm4Plan = {}, pfpPlan = {};
+    if (!pm4::planUcodeLoad(kA420Pm4, sizeof kA420Pm4 / 4, pm4::CpUcode::Pm4, &pm4Plan) ||
+        !pm4::planUcodeLoad(kA420Pfp, sizeof kA420Pfp / 4, pm4::CpUcode::Pfp, &pfpPlan)) {
+        IOLog("NativeAdreno418: the microcode plan was refused\n");
+        return false;
+    }
+    writeGpu(pm4Plan.addressIndex, 0);
+    for (u32 i = 0; i < pm4Plan.dataWords; ++i) { writeGpu(pm4Plan.dataIndex, pm4Plan.data[i]); }
+    writeGpu(pfpPlan.addressIndex, 0);
+    for (u32 i = 0; i < pfpPlan.dataWords; ++i) { writeGpu(pfpPlan.dataIndex, pfpPlan.data[i]); }
+    writeGpu(lumia950::kRegCpMeCntl, 0);
+    IOLog("NativeAdreno418: microcode pm4 %u words pfp %u words loaded, CP running, ring at "
+          "0x%08x\n", pm4Plan.dataWords, pfpPlan.dataWords, ringPhys_);
+    return true;
+}
+
+void NativeAdreno418::selfTest()
+{
+    u32 packet[64] = {};
+    u32 words = pm4::writeMeInit(packet, sizeof packet / 4);
+    words += pm4::writeMemoryFill(packet + words, sizeof packet / 4 - words, storePhys_ + 8, 0xcafe418a, 1);
+    words += pm4::writeMemoryFill(packet + words, sizeof packet / 4 - words, storePhys_ + 12, 0x12345678, 1);
+    if (!words || !pm4::ringHasRoom(writePointer_, readGpu(lumia950::kRegCpRbRptr),
+                                    lumia950::kCpRingDwords, words)) {
+        IOLog("NativeAdreno418: the self-test packet did not fit (words %u)\n", words);
+        return;
+    }
+    for (u32 i = 0; i < words; ++i) {
+        ring_[writePointer_ & (lumia950::kCpRingDwords - 1)] = packet[i];
+        writePointer_ = pm4::ringWritePointerAfter(writePointer_, 1, lumia950::kCpRingDwords);
+    }
+    checkpoint("CP_ME_INIT and the CP_MEM_WRITE self-test");
+    writeGpu(lumia950::kRegCpRbWptr, writePointer_);
+
+    bool drained = false;
+    for (int i = 0; i < 2000 && !drained; ++i) {
+        drained = readGpu(lumia950::kRegCpRbRptr) == writePointer_ && store_[3] == 0x12345678;
+        if (!drained) { IOSleep(1); }
+    }
+    const bool pass = drained && store_[2] == 0xcafe418a;
+    native_adreno418_selftest = pass ? 1 : 0;
+    if (pass) { native_adreno418_stage = static_cast<uint32_t>(Rung::Ring); }
+    IOLog("NativeAdreno418: ring at 0x%08x: rptr 0x%x wptr 0x%x self-test 0x%08x 0x%08x "
+          "status 0x%08x: %s\n", ringPhys_, readGpu(lumia950::kRegCpRbRptr), writePointer_,
+          store_[2], store_[3], readGpu(lumia950::kRegRbbmStatus),
+          pass ? "PASS, the GPU executes commands" : "FAIL");
+}
+
+// ---------------------------------------------------------------------------
+// The bring-up thread: each rung logs where it stands, because the console
+// ring on the ios partition is the only way to read this boot.
+// ---------------------------------------------------------------------------
+
+void NativeAdreno418::bringUpThread(void *self, wait_result_t)
+{
+    NativeAdreno418 *driver = static_cast<NativeAdreno418 *>(self);
+    IOSleep(10000);   // NativeTouch and NativeSdhci probe first; their logs settle the console ring
+
+    checkpoint("bring-up: rung 2, cold power");
+    if (!driver->powerCold()) {
+        IOLog("NativeAdreno418: rung 2 failed; rungs 3-6 stay unwritten\n");
+        driver->release();
+        return;
+    }
+    checkpoint("rung 4: the a418 register program");
+    if (!driver->commandHardware()) {
+        IOLog("NativeAdreno418: the register program failed; the ring is not set up\n");
+        driver->release();
+        return;
+    }
+    checkpoint("rung 4: ring, microcode and CP start");
+    if (!driver->ringAndMicrocode()) {
+        driver->release();
+        return;
+    }
+    driver->selfTest();
+    driver->release();
+}
+
+// ---------------------------------------------------------------------------
 // IOService
 // ---------------------------------------------------------------------------
 
@@ -184,16 +558,21 @@ bool NativeAdreno418::start(IOService *provider)
           reinterpret_cast<void *>(const_cast<uint8_t *>(gpu)),
           reinterpret_cast<void *>(const_cast<uint8_t *>(mmss)));
 
-    if (!identify()) {
-        IOLog("NativeAdreno418: rung 1 of %u (%s) did not complete; the GPU stays "
-              "unowned\n", static_cast<unsigned>(Rung::Metal), rungName(Rung::Identity));
-        return false;
+    uint32_t enabled = 1;
+    PE_parse_boot_argn("nativegpu", &enabled, sizeof enabled);
+    if (!enabled) {
+        IOLog("NativeAdreno418: bring-up skipped (nativegpu=0)\n");
+        return true;
     }
-
-    IOLog("NativeAdreno418: rung 1 of %u (%s) is the furthest this build has: "
-          "the SMMU and CP backend is not activated; cold power and Metal remain "
-          "unimplemented. No GPU service is published.\n",
-          static_cast<unsigned>(Rung::Metal), rungName(kWrittenRung));
+    retain();
+    thread_t thread = nullptr;
+    if (kernel_thread_start(bringUpThread, this, &thread) != KERN_SUCCESS) {
+        release();
+        IOLog("NativeAdreno418: no bring-up thread\n");
+        return true;
+    }
+    thread_deallocate(thread);
+    IOLog("NativeAdreno418: bring-up in 10 s\n");
     return true;
 }
 

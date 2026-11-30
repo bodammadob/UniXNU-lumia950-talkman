@@ -322,8 +322,13 @@ def stage_partition(ctx: Context) -> None:
             if not ctx.phone.has(tool):
                 raise InstallError(f"recovery has no {tool}; the installer needs TWRP")
     device = ctx.phone.block(plan.userdata)
-    ctx.phone.change(f"umount /sdcard 2>/dev/null; umount /data 2>/dev/null; "
-                     f"! grep -q '^{device} ' /proc/mounts", "unmount userdata in TWRP")
+    # TWRP mounts userdata through the by-name path (/dev/block/platform/.../by-name/userdata),
+    # so the check has to match that, not the mmcblk0pN device; and e2fsck/resize2fs must not run
+    # on a mounted volume (e2fsck -f -y on a mounted one still exits 1, which the check below
+    # accepts). Match the partition's own name in /proc/mounts and fail loudly otherwise.
+    ctx.phone.change(f"umount /sdcard 2>/dev/null; umount /data 2>/dev/null; umount -f /data 2>/dev/null; "
+                     f"sleep 2; ! grep -qE '(mmcblk0p{plan.userdata}|by-name/userdata) ' /proc/mounts",
+                     "unmount userdata in TWRP")
     ctx.phone.change(f"e2fsck -f -y {device}; [ $? -le 1 ]", "check Android's filesystem", timeout=1800)
     ctx.phone.change(f"resize2fs {device} {plan.fs_blocks}", "shrink Android's filesystem", timeout=3600)
     if not ctx.dry:

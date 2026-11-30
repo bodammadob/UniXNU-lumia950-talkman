@@ -146,3 +146,49 @@ The host checks this branch already passes:
 | Display | route exists (GOP-based); the 950's GOP mode is measured; nothing drawn from the kernel yet |
 | Touch / battery / clocks | values pending this phone; expected after steps 5-7 |
 | Root volume and userland | same IPSW route as the 8994 lines; blocked behind the GPT read and a first kernel boot |
+
+## Journal
+
+### 2026-11-30 — first iOS boot, console log read, GPU rungs 2 and 4 wired
+
+- iOS 16.7.16 booted to the lock screen and home screen on the 950 (one-shot
+  `installer/install.py boot`; boot args include `nativea57=960` from this
+  release onward).
+- The kernel console ring at the end of the `ios` partition reads cleanly from
+  Android: `dd` the 64 KiB block at LBA 61003775 (ring header) plus the ring
+  from 61003776 up (ring = partition last LBA 61069311 minus 65536 data blocks).
+- Boot facts the log gives (3408 lines, no panic, no crash loop):
+  - GDSCR_CX = GDSCR_GX = 0x00282001: both OxiLi domains collapsed at boot; the
+    gfx3d/ahb/rbbmtimer CBCRs all halted (bit 31). The GPU's cold power is this
+    kernel's job, as the rung-2 code below assumes.
+  - The kernel published NativeAdreno430's personality (the Z5C blueprint
+    carried in board.toml); its bring-up refused at the power check, as written.
+    The 418 driver's Info.plist personality was never consulted — the zzv
+    overlay's runtime publishes are what match, so the patch now publishes
+    NativeAdreno418 against `qcom,kgsl-3d0` and no longer publishes the 430.
+  - CPU clocks: A53 PLLs 1574 MHz, A57 brought to 633.6 MHz (L 66, /2). Raising
+    the A57 to 960 MHz is behind `nativea57=960`: it raises the S11 rail over
+    SPMI, writes mem-acc1 through the secure monitor (fast SIP 0x82000501/502),
+    then moves the mux. Without the mem-acc step an earlier test reset after
+    ~6 minutes; the full sequence is implemented and checked step by step.
+  - Touch, battery, display, storage all ran; the phone rendered the iOS UI on
+    the CPU (unaccelerated) and the display path copies the panel every 3
+    vsyncs at 30 Hz.
+- GPU bring-up, this commit:
+  - NativeAdreno418 grows a bring-up thread (10 s after start, like the Z5C
+    driver) that runs rung 2 and, if it passes, rung 4:
+    - rung 2 (cold power): the graphics rail pmi8994_s2_floor_corner over SPMI
+      (PMI8994 = SID 2, FTS block 0x1700, same layout NativeCpuClock logs for
+      the PM8994 cluster rails; the FTS type must read 0x1c/0x09 or the rail is
+      refused), then gdsc_oxili_cx, then gdsc_oxili_gx (gdsc.c: clear
+      SW_COLLAPSE, poll PWR_ON), then the three branch clocks, then rung 1's
+      revision read again as the pass mark.
+    - rung 4 (command processor): A418Init's initializeCommandHardware register
+      program, then the ring (contiguous write-combined below 4 GiB), the a420
+      PM4/PFP microcode (the verified selection for the 418, embedded as
+      A420Firmware.h from the Z5C driver's copy), CP_ME_CNTL cleared, and the
+      CP_ME_INIT + CP_MEM_WRITE self-test whose store-page markers are the
+      "the GPU executes commands" proof.
+  - What this build does not do: the gfx3d clock's frequency is whatever the
+    RPM left (RPM votes are the proper way to set it and stay unwritten); no
+    GPU service is published; nothing draws.
