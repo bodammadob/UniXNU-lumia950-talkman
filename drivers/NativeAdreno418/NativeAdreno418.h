@@ -12,14 +12,18 @@
 #include "CommandStream.h"
 
 // The graphics rail as NativeCpuClock and NativeTouch see the PMIC rails: an FTS
-// regulator reached over the SPMI channel. The 950's graphics supply is
-// pmi8994_s2_floor_corner (msm8992.dtsi: vdd-gfx-supply), and PMI8994 is SPMI
-// slave 2 (NativeBattery reads the charger from it). The FTS register block
-// follows the same rail-ladder layout NativeCpuClock uses on PM8994: S2 at
-// 0x1700, status +0x08, range +0x40, vset +0x41, enable +0x46, one register
-// each.
+// regulator reached over the SPMI channel. The 950's own device tree makes the
+// OxiLi GX domain's parent the RPM resource smpb2/regulator-s2-corner (its
+// stock name is pmi8994_s2_floor_corner), but on this phone that resource is
+// served by the PMIC at SPMI USID 3, whose FTS2.5 blocks sit at 0x1700 and
+// 0x1a00 — measured on the handset: with the screen on both read status 0x81,
+// enable 0x80 at a 940 mV set point, while the USID 2 PMIC's only SMPS-family
+// block (a different FTS generation at 0x1c00) never moves. USID 3 / 0x1700 is
+// the graphics rail; the register block is the same FTS2.5 layout
+// NativeCpuClock logs for the PM8994 cluster rails: status +0x08, range +0x40,
+// vset +0x41, enable +0x46, one register each.
 namespace lumia950 {
-constexpr uint8_t kGfxRailSid = 2;
+constexpr uint8_t kGfxRailSid = 3;
 constexpr uint16_t kGfxRailBase = 0x1700;
 // The FTS2.5 register block, one register each, as NativeCpuClock reads it on
 // the PM8994 cluster rails (type 0x1c, subtype 0x09: 5 mV steps from 80 mV at

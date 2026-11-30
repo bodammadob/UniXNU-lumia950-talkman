@@ -192,3 +192,25 @@ The host checks this branch already passes:
   - What this build does not do: the gfx3d clock's frequency is whatever the
     RPM left (RPM votes are the proper way to set it and stay unwritten); no
     GPU service is published; nothing draws.
+
+### 2026-11-30 — boot 4: the 418 driver ran; the graphics rail identified on the handset
+
+- Boot 4 (release 2026.11.30-talkman.3, kernel adb5d331…) published the
+  NativeAdreno418 personality, mapped the windows, started the bring-up thread
+  and stopped at rung 2's first step: the rail read at USID 2 / 0x1700 failed.
+- Rail identification on the handset (Android, SPMI debugfs, read-only except
+  the screen-on experiment the phone's own UI does anyway):
+  - the phone's own device tree (/proc/device-tree): the GX GDSC
+    (qcom,gdsc@fd8c4024) carries parent-supply = the rpm-smd resource
+    smpb2/regulator-s2-corner, stock name pmi8994_s2_floor_corner; the
+    kgsl node and both GDSCs match the fork's constants.
+  - a full USID scan of the SPMI bus: USID 2 = charger/fuel-gauge/LED PMIC with
+    one SMPS-family block of a different FTS generation at 0x1c00 (type 0x1e,
+    never moves); USID 3 carries two FTS2.5 blocks (0x1c/0x09) at 0x1700 and
+    0x1a00 and a 0x03 buck at 0x1400 — no SMPS at the 0x1700 upstream maps for
+    the USID 2 PMIC.
+  - screen-on experiment: the USID 3 FTS blocks went status 0x00 -> 0x81,
+    enable 0x00 -> 0x80, vset 0x7c (700 mV) -> 0xac (940 mV); the USID 2 block
+    did not move. The graphics rail is the PMIC at USID 3, block 0x1700.
+- kGfxRailSid is 3 now. Everything else in the rail path (FTS2.5 layout, vset
+  mapping, the 0x1c/0x09 identity check) was already right.
