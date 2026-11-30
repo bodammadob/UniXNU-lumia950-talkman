@@ -232,3 +232,38 @@ The host checks this branch already passes:
   this bit flip to 0x80 when Android powered the rail.
 - railUp now: raise vset if low, then enable (bit 7), then poll the status
   register's ready bit (bit 0), exactly as the powered cluster rails read.
+
+### 2026-11-30 — boot 7: the rail is fully on; the GX blocker is the GMEM (OCMEM-GFX), voted over RPM
+
+- Boot 7 (release 2026.11.30-talkman.6): rail raised AND enabled AND ready
+  (SID 3, 0x1700: vset 980 mV, enable 0x80, status 0x81; the 0x1a00 block
+  already read enabled-ready 0x81 at 980 mV). CX powered again (1 poll).
+  GX still refused: 0x00282001 -> 0x08282000, PWR_ON never sets. With the
+  rail proven good, the blocker is not power.
+- The downstream dependency chain (LGE msm-3.10, ocmem_core.c): on this SoC
+  the OCMEM macros are RPM-powered ("qcom,resource-type" present in the DT ->
+  rpm_pwr_ctrl = true; resource type read from the phone's DT = 4 bytes
+  70 6d 63 6f). The kgsl GPU claims a GMEM partition of the OCMEM at 0xfdd00000
+  (16 macros, 64 KB each, graphics partition 0) and the GX domain's power
+  sequence covers that memory. Neither of the two FTS2.5 rails on USID 3 nor
+  the GDSC writes can substitute for the RPM vote.
+- What the RPM path needs, measured on the handset (device tree + smem debugfs):
+  - the SMEM region: 0x6a00000, 2 MiB (qcom,smem@6a00000 reg "smem");
+  - the doorbell: 0xf900d008, 4 B ("irq-reg-base" — matches the fork's
+    kRpmDoorbellPhysical);
+  - the aux region: 0xfc428000, 256 KiB ("aux-mem1" — the fork's
+    kMessageRamPhysical; the DT says 0x40000, the fork's constant says 0x8000);
+  - the SMEM table of contents: item 2, offset 0xd0, 0x2000 B (512 entries of
+    16 B: canary/id/offset/size);
+  - the SMD channel allocation table: item 79, offset 0x6d20, 0x9c40 B
+    (1000 entries of 40 B — struct smd_alloc_elm, named, so "rpm_requests"
+    can be found by name at runtime);
+  - the v1 SMD channels present: four channels — structs (0x58 B) at items
+    18-21 (offsets 0x0, 0xa00, 0x1400, 0x2800), FIFOs (2 KiB) at items 342-345
+    (offsets 0x200, 0xc00, 0x1600, 0x2a00). Which of the four is
+    rpm_requests is read from the named alloc table at runtime.
+- The OCMEM vote itself (ocmem_core.c rpm_write): resource "pmco", id =
+  region, key = macro index, value = u32 macro state (0 off, 1 retain, 2 on);
+  then the GX GDSC enable as before. kgsl also programs the GMEM MPU bounds
+  (0xfdd00000 + 0x1004/0x1008) when it claims the partition; the bring-up
+  should set them for the whole graphics partition.
