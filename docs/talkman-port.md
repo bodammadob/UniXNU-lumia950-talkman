@@ -214,3 +214,21 @@ The host checks this branch already passes:
     did not move. The graphics rail is the PMIC at USID 3, block 0x1700.
 - kGfxRailSid is 3 now. Everything else in the rail path (FTS2.5 layout, vset
   mapping, the 0x1c/0x09 identity check) was already right.
+
+### 2026-11-30 — boot 6: both USID 3 rails raised, CX powered, GX still refuses; the enable bit is the miss
+
+- Boot 6 raised both FTS2.5 blocks (0x1700 was off at 700 mV -> 980 mV;
+  0x1a00 read 980 mV already — the PMIC registers persist across the iOS
+  reboots). CX powered again; GX still refused (0x00282001 -> 0x08282000,
+  PWR_ON never set). So the rail was not the wrong block.
+- The phone's own device tree: the PMI8994 is TWO SPMI slaves (USID 2 and 3:
+  charger/fuel-gauge/LEDs on 2, haptic/LEDs/LABIBB on 3), and the FTS2.5
+  regulator blocks (0x03 buck at 0x1400, 0x1c/0x09 at 0x1700 and 0x1a00) sit
+  on USID 3. The 0x1d-type blocks on USID 3 are the LABIBB peripherals, not
+  regulators to vote on.
+- The miss: railUp changed the set point and never wrote the FTS enable
+  register (+0x46, bit 7). Boot 5 and 6 both read enable 0x00 after the vset
+  raise — a switched-off rail at 980 mV. The handset probe had already seen
+  this bit flip to 0x80 when Android powered the rail.
+- railUp now: raise vset if low, then enable (bit 7), then poll the status
+  register's ready bit (bit 0), exactly as the powered cluster rails read.

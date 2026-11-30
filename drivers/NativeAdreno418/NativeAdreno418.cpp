@@ -329,21 +329,46 @@ bool NativeAdreno418::raiseRail(uint8_t sid, uint16_t base)
               "rail writes refused\n");
         return false;
     }
-    if (floorMv + step * vset >= 80u + 5u * lumia950::kGfxRailVsetValue) {
+    if (floorMv + step * vset < 80u + 5u * lumia950::kGfxRailVsetValue) {
+        uint8_t now = 0;
+        if (!native_spmi_write(sid, base + lumia950::kGfxRailVset, lumia950::kGfxRailVsetValue) ||
+            (IODelay(1000), !native_spmi_read(sid, base + lumia950::kGfxRailVset, &now)) ||
+            now != lumia950::kGfxRailVsetValue) {
+            IOLog("NativeAdreno418: the graphics rail did not take %u mV (reads 0x%02x)\n",
+                  80u + 5u * lumia950::kGfxRailVsetValue, now);
+            return false;
+        }
+        vset = now;
+        native_adreno418_rail_vset = now;
+        IOLog("NativeAdreno418: graphics rail raised to %u mV\n", 80u + 5u * now);
+    } else {
         IOLog("NativeAdreno418: graphics rail already at %u mV or above\n", floorMv + step * vset);
-        return true;
     }
-    uint8_t now = 0;
-    if (!native_spmi_write(sid, base + lumia950::kGfxRailVset, lumia950::kGfxRailVsetValue) ||
-        (IODelay(1000), !native_spmi_read(sid, base + lumia950::kGfxRailVset, &now)) ||
-        now != lumia950::kGfxRailVsetValue) {
-        IOLog("NativeAdreno418: the graphics rail did not take %u mV (reads 0x%02x)\n",
-              80u + 5u * lumia950::kGfxRailVsetValue, now);
-        return false;
+    // Boot 6 raised the set point and still saw the GX domain refuse: the rail
+    // was never switched on. The FTS enable register is +0x46, bit 7 — the
+    // handset probe watched the same bit go 0 -> 0x80 when Android powered the
+    // rail, and the status register's ready bit (bit 0) follows it.
+    if (!(enable & 0x80)) {
+        uint8_t enabled = 0;
+        if (!native_spmi_write(sid, base + lumia950::kGfxRailEnable, uint8_t(enable | 0x80)) ||
+            (IODelay(1000), !native_spmi_read(sid, base + lumia950::kGfxRailEnable, &enabled)) ||
+            !(enabled & 0x80)) {
+            IOLog("NativeAdreno418: the graphics rail did not enable (reads 0x%02x)\n", enabled);
+            return false;
+        }
+        IOLog("NativeAdreno418: graphics rail enabled\n");
     }
-    native_adreno418_rail_vset = now;
-    IOLog("NativeAdreno418: graphics rail raised to %u mV\n", 80u + 5u * now);
-    return true;
+    uint8_t status = 0;
+    for (uint32_t polls = 0; polls < 2000; ++polls) {
+        if (!native_spmi_read(sid, base + lumia950::kGfxRailStatus, &status)) { return false; }
+        if (status & 1) {
+            IOLog("NativeAdreno418: graphics rail ready (status 0x%02x)\n", status);
+            return true;
+        }
+        IODelay(100);
+    }
+    IOLog("NativeAdreno418: graphics rail never became ready (status reads 0x%02x)\n", status);
+    return false;
 }
 
 bool NativeAdreno418::gdscOn(uint32_t byteOffset, const char *name)
