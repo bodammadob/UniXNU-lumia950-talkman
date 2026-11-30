@@ -1,10 +1,28 @@
 # Board description of the Microsoft Lumia 950 (MSM8992, Snapdragon 808), read by the unixnu
 # build driver.
 #
-# P1 research skeleton. The incomplete-board guard is intentional: this board cannot build a
-# boot image yet, and it must not pretend to. Unknown sections are absent rather than filled
-# with zero addresses or invented hashes. Remove `example = true` only when every section
-# below exists and has been checked on hardware.
+# talkman line of UniXNU-suzuran: the values that are known for the 950 are set, the values
+# that only the phone can answer are absent rather than filled with zero addresses or
+# invented hashes, and per-phone bring-up values measured on the 950 XL (cityman) or the
+# Xperia Z5 Compact (suzuran) are not substituted for them. Remove `example = true` only
+# when every section below exists and has been checked on this phone.
+#
+# What is checked without the phone, and how:
+#  - the eMMC clock path: GCC SDCC1 offsets 0x4c4/0x4c8/0x4d0 and the 25/50 MHz GPLL0
+#    entries are identical in msm-3.10's clock-gcc-8992.c and clock-gcc-8994.c (read at
+#    android.googlesource.com, android-7.1.2 branch), so NativeSdhci's BoardConstants
+#    carry over from the 8994 boards unchanged;
+#  - the CPU list and the GPU node: the ADT generator's defaults are the talkman shape
+#    (six CPUs, kgsl@fdb00000 of msm8992-gpu.dtsi), and the validate job builds exactly
+#    that tree and accepts it;
+#  - the interrupt controller: GicV2Core refuses an unmapped window and accepts the
+#    MSM8992/8994 QGIC2 whose peripheral-ID registers read zero;
+#  - the firmware: the payload chainloads the phone's own UEFI, whose 8992 ACPI tables
+#    the validate job already checks against (WOA-Project Lumia950XLPkg AcpiTables/8992).
+# The on-phone measurements that exist for this phone are in the boot-route section of
+# docs/talkman-port.md: the UniXNU menu chainloaded and driven by the volume keys
+# (2026-10-23) and an active GOP mode of 1080x1920, 1080-pixel stride, BGR, framebuffer
+# at 0x00400000 (2026-10-26).
 
 [board]
 name = "lumia950"
@@ -143,14 +161,12 @@ roots = [
 # images behind a SHNGROOT manifest. On this phone it does not go into Android's userdata but into p55
 # "ios" (type AF00), carved out of userdata on 2026-10-30; the eMMC has 512-byte LBAs. NativeSdhci
 # finds the partition by that name and publishes the windows.
-[userdata]
-first_lba = 25100288
-last_lba = 61069311
-lba_bytes = 512
-windows = [
-  { name = "OS", component = "OS" },
-  { name = "SystemOS", component = "Cryptex1,SystemOS" },
-]
+# [userdata] is absent on purpose. The first_lba/last_lba pair the 8994 branches carry was
+# read from the 950 XL's GPT after its `ios` partition was carved out; the 950's GPT has not
+# been read yet, and its Android/userdata geometry is this phone's own. Obtain it read-only
+# from the phone (sgdisk -p, the installer's backup stage) before any root-image stage runs.
+# The windows list itself — { OS, Cryptex1,SystemOS } behind a SHNGROOT manifest — is the
+# IPSW's shape and is shared; it returns here with this phone's geometry.
 
 # [firmware] stays absent on purpose. The route is chainload: the phone's own UEFI
 # (Lumia950XLPkg) starts \EFI\UniXNU\UniXNU.efi from EFIESP, so this repository builds no
@@ -182,9 +198,11 @@ dram_base = 0
 # TrustCache}`). The validate job runs the generator and the checker, including the checker's
 # defect self-test.
 tool = "scripts/make-lumia950-adt.py"
-# The firmware MADT's list: four A53s in cluster 0, two A57s in cluster 1, boot CPU first. A
-# phone that reports a different boot core is a one-line change here, not a driver change.
-cpu_regs = "0,1,2,3,0x100,0x101,0x102,0x103"
+# The firmware MADT's list: four A53s in cluster 0 (MPIDR 0x0-0x3), two A57s in cluster 1
+# (MPIDR 0x100-0x101), boot CPU first — the talkman layout, and the ADT generator's own
+# default. A phone that reports a different boot core is a one-line change here, not a
+# driver change.
+cpu_regs = "0,1,2,3,0x100,0x101"
 # PSCI on 8992/8994 is conveyed over HVC and it is incomplete: no SYSTEM_OFF and no
 # SYSTEM_RESET, which is why the menu's two power actions are firmware ResetSystem calls.
 psci_method = "hvc"
