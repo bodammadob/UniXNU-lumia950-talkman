@@ -39,7 +39,8 @@
 // One thread per core is started at once so the scheduler spreads them. Runs once, 60 s after
 // start, after a pause for the console log to reach the eMMC. Boot-arg nativecpuclock=0 skips it.
 #ifndef NATIVE_TARGET_SUZURAN
-#define NATIVE_TARGET_SUZURAN 1   // this fork targets the Xperia Z5 Compact; -DNATIVE_TARGET_SUZURAN=0 builds the Lumia values
+// this branch (talkman) targets the Lumia 950; -DNATIVE_TARGET_SUZURAN=1 builds the Xperia values
+#define NATIVE_TARGET_SUZURAN 0
 #endif
 #include <IOKit/IOService.h>
 #include <IOKit/IOLib.h>

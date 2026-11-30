@@ -19,8 +19,15 @@
 #    MSM8992/8994 QGIC2 whose peripheral-ID registers read zero;
 #  - the firmware: the payload chainloads the phone's own UEFI, whose 8992 ACPI tables
 #    the validate job already checks against (WOA-Project Lumia950XLPkg AcpiTables/8992).
-# The on-phone measurements that exist for this phone are in the boot-route section of
-# docs/talkman-port.md: the UniXNU menu chainloaded and driven by the volume keys
+# The on-phone measurements are in docs/talkman-port.md. From the phone itself
+# (read-only adb probes, 2026-11-30): the GPT (EFIESP p35 at 253952-319487, userdata
+# p54 at 8069120-61069311, the pool the `ios` partition is carved from); the DRAM shape
+# (two 1.5 GiB banks at 0x0 and 0x80000000, a 512 MiB modem/TZ carveout at 0x60000000);
+# the touchscreen configuration the running Android uses (Synaptics RMI4 at 0x4b on
+# BLSP1 QUP3, SDA/SCL GPIO 2/3, reset GPIO 38 active low, SPI 77 level-low — the same
+# values this fork's Lumia branch of NativeTouch carries); and the boot chain (bootmgr
+# default = BootShim, lk1st-msm8992-lumia950 with fastboot, BCD intact). Earlier, from
+# the TwisstedToast line: the UniXNU menu chainloaded and driven by the volume keys
 # (2026-10-23) and an active GOP mode of 1080x1920, 1080-pixel stride, BGR, framebuffer
 # at 0x00400000 (2026-10-26).
 
@@ -208,7 +215,10 @@ cpu_regs = "0,1,2,3,0x100,0x101"
 psci_method = "hvc"
 # DarwinBoot's contiguous RAM window (/chosen/darwinboot-memory-size); without it the kernel gets
 # 256 MiB and iOS pages its shared cache back in from eMMC nonstop (9 MB/s, measured 2026-10-31).
-# LumiaProbe saw 1536 MiB as the largest free run, before DarwinBoot loads its own files into it.
+# The 950's DRAM is two 1.5 GiB banks (0x0, 0x80000000) with a 512 MiB modem carveout between
+# them, read from the running Android's device tree; the largest run is therefore at most
+# 1536 MiB, and what the UEFI's own map leaves of it is settled by the first payload boot —
+# 0x58000000 stays the stand-in until then.
 owned_memory_size = 0x58000000
 chip_id = 0x8015
 # The iOS userland's identity (MobileGestalt): root compatible/model and /product of the real

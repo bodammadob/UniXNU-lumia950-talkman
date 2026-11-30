@@ -26,7 +26,8 @@
 // controller every 12 ms and passed on after two equal reads: power, volume up/down, and the camera
 // button as Home (the iPhone X identity has no Home button, but SpringBoard still takes the event).
 #ifndef NATIVE_TARGET_SUZURAN
-#define NATIVE_TARGET_SUZURAN 1   // this fork targets the Xperia Z5 Compact; -DNATIVE_TARGET_SUZURAN=0 builds the Lumia values
+// this branch (talkman) targets the Lumia 950; -DNATIVE_TARGET_SUZURAN=1 builds the Xperia values
+#define NATIVE_TARGET_SUZURAN 0
 #endif
 #include <IOKit/IOService.h>
 #include <IOKit/IOLib.h>

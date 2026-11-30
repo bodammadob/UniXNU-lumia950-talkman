@@ -40,6 +40,39 @@ Relationship to the other lines:
   graphics, secure-SMMU and OEM-SCM profiles against WOA-Project Lumia950XLPkg's
   `AcpiTables/8992` DSDT — the talkman firmware description.
 
+## Measured on the phone (2026-11-30, read-only adb probes)
+
+The reference phone (RM-1104-family 950, serial 266b1a70) runs a LineageOS *bullhead* build
+(Nexus 5X — the same SoC) with root adb; the Windows GPT partitions were left intact and the
+Android partitions were rebuilt around them (aboot/boot/recovery/system/vendor/userdata).
+Everything below was read from the running system; nothing was written.
+
+| What | Value | How it was read |
+| --- | --- | --- |
+| eMMC | 61,071,360 × 512 B = 29.1 GiB | `sgdisk --print /dev/block/mmcblk0` |
+| EFIESP (p35) | sectors 253952–319487, FAT, 20.8 MiB free, no `BOOTAA64.EFI` anywhere | same; mounted read-only |
+| `userdata` (p54) | sectors 8069120–61069311 (25.3 GiB) — the pool the `ios` partition is carved from | same |
+| DRAM | two 1.5 GiB banks at 0x0 and 0x80000000; 512 MiB modem/TZ carveout at 0x60000000–0x7fffffff; MemTotal 2.76 GiB | `/proc/device-tree/memory/reg`, `/proc/iomem`, `/proc/meminfo` |
+| Touchscreen | Synaptics RMI4 at **0x4b** on BLSP1 QUP3 (**0xf9923000**), SDA/SCL GPIO **2/3** (pinctrl group pins), reset GPIO **38** active low, IRQ **SPI 77** level-low | live driver `/proc/device-tree/soc/i2c@f9923000/synaptics@4b` + dmesg (`synaptics_rmi4_i2c 1-004b`) |
+| Panel | "Duke 1440p DSI0 cmd mode" — the 1440×2560 AMOLED, command mode | dmesg `mdss_dsi_panel_init` |
+| CPU clocks | `qcom,cpu-clock-8992` at the same addresses the Lumia branch reads (0xf9015000, 0xf9016000, 0xf9011000, 0xf900d000) | msm8992.dtsi (android-7.1.2) checked against the driver constants |
+| Boot chain | `{bootmgr}` (`\efi\boot\bootarm.efi`) → default **Boot Shim** (`\Windows\System32\BOOT\bootshim.efi`); `bootsequence` = Mobile Startup (persist Yes — the revert state); `Stage2.efi` = BootShimPkg ShimStage2; `lk` = `lk1st-msm8992-lumia950-v1` with fastboot | BCD decoded with `installer/bcd.py`, strings of the pulled files |
+
+Consequences for the steps below:
+
+- **Touch is answered** (step 5): the 950's controller is configured identically to the XL's
+  on this fork's Lumia branch — QUP3, address 0x4b, SDA 2, SCL 3, reset 38 active low, IRQ 77.
+  The branch's `NativeTouch` and `NativeCpuClock` now build the Lumia values by default
+  (`NATIVE_TARGET_SUZURAN=0`); the remaining verification is only that the driver binds under
+  iOS, not what the constants are.
+- **GPT is answered** (step 4): the geometry above goes into `[userdata]` when the `ios`
+  partition is carved; until then the section stays absent, since its first_lba/last_lba
+  describe the carved partition, not `userdata` itself.
+- **Memory is half answered** (step 3): the DRAM shape is known (two 1.5 GiB banks), but what
+  the UEFI map leaves free — `owned_memory_size` — still needs the first payload boot.
+- The `bootsequence` pointing at Mobile Startup with persist Yes is the documented revert
+  state; the installer's `esp` stage replaces it the same way it does on the XL.
+
 ## What the phone has to answer (bring-up order)
 
 Each step needs the phone in hand; none can be settled by reading. Keep the sequence: every
@@ -55,27 +88,28 @@ step's failure mode is visible on the screen or in the kernel log the previous s
    codebase as the XL's, but whether this phone's firmware hands over at EL1 or EL2 is
    settled by the first kernel-stage boot, not by anything here. A refusal prints its reason
    and returns to the menu.
-3. **The memory map.** `dram_size` 0xC0000000 (3 GiB) is the shape the ADT was exercised
-   with, not a measurement. Read the firmware's memory map on the handset (reserved regions
-   carve into the DRAM the OS may own) and record the largest free run for
-   `owned_memory_size`; the XL's 1536 MiB figure is not this phone's.
-4. **GPT geometry.** Read the 950's GPT read-only (`sgdisk -p`) and put the real
-   first_lba/last_lba pair of the volume the iOS root will live on into `[userdata]`. The
-   section is absent here on purpose; the 8994 branches' LBAs are another phone's GPT.
-5. **Touch.** The 950's Synaptics controller identity, I2C bus/address, SDA/SCL/interrupt/
-   reset GPIOs and reset polarity have never been measured. Until they are, the kernel builds
-   with the Z5C's `NATIVE_TARGET_SUZURAN=1` constants (the build default) — touch will not
-   work, and the I2C probe of a wrong address is expected to NACK and continue. Measure on
-   the phone (the payload stage's probe pattern: read the QUP status, then the controller's
-   ID registers), then add a `NATIVE_TARGET_TALKMAN` branch to `NativeTouch` with the values
-   the phone gave — not the values a device tree suggests.
+3. **The memory map.** Half answered 2026-11-30 (see the measured table): the DRAM is two
+   1.5 GiB banks at 0x0 and 0x80000000 with a 512 MiB modem carveout between them, so
+   `dram_size` 0xC0000000 is this phone's shape, and the largest run is at most 1536 MiB.
+   What the UEFI's own map leaves of it — the real `owned_memory_size` — still needs the
+   first payload boot; the 0x58000000 stand-in stays until then.
+4. **GPT geometry.** Answered 2026-11-30 (see the measured table): EFIESP p35 at
+   253952–319487, `userdata` p54 at 8069120–61069311. The `[userdata]` section returns to
+   board.toml with the `ios` partition's own first_lba/last_lba once the split is planned —
+   it describes the carved partition, not `userdata` itself.
+5. **Touch.** Answered 2026-11-30 (see the measured table): the running Android's
+   configuration matches this fork's Lumia branch value for value — QUP3 at 0xf9923000,
+   controller 0x4b, SDA 2, SCL 3, reset 38 active low, IRQ 77. `NativeTouch` now builds the
+   Lumia values by default on this branch (`NATIVE_TARGET_SUZURAN=0`). What remains is only
+   that the driver binds and delivers under iOS on the first boots.
 6. **Battery and keys.** Both Lumias carry PM8994 + PMI8994; `NativeBattery` and the PON-key
    path are expected to carry over, but the camera key's PMIC GPIO and the fuel-gauge's
    answer on this phone are unverified. Confirm the status bar shows a level and a bolt
    before claiming it.
-7. **CPU clocks.** Talkman has two A57s, not four; `NativeCpuClock`'s Lumia branch logs what
-   the firmware left the clusters at and takes optional clock steps. Log-only is the first
-   goal; steps are a later, separately measured change.
+7. **CPU clocks.** Talkman has two A57s, not four, but `qcom,cpu-clock-8992` sits at the
+   same register addresses the Lumia branch reads (checked 2026-11-30); `NativeCpuClock`'s
+   Lumia branch is the build default here. Log-only is the first goal; steps are a later,
+   separately measured change.
 8. **GPU (optional).** The 8994 boards prove CPU rendering is enough for the home screen.
    Talkman's Adreno 418 path (`NativeAdreno418` rungs) is a later line of work, not a
    prerequisite for a first boot.
