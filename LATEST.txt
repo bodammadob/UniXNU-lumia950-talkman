@@ -1,0 +1,9 @@
+run 46479483060 attempt 1 sha ae5777aef964bd35f6d09077b65fa9bc3db8dadc status success
+Mon Nov 30 18:12:23 UTC 2026
+6062: 1413 |                                             "(kcdata_memcpy error: %d, length: %ld)\n",
+6068: 1418 |                                     "(os_reason_alloc_buffer error: %d, kcdata error: %d, length: %ld)\n",
+7506: 1364 |                 IOLog("IOPolledFilePollersSetup for corefile failed with error: 0x%x\n", err);
+155633: 1386 |                 NETEM_LOG(LOG_ERR, "| error: invalid scheduler model %d",
+155644: 1392 |                 NETEM_LOG(LOG_ERR, "| error: corruption_p %d > %d",
+7702:In file included from   1033502 |         /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/build/xnu/ios-obj/EXPORT_HDRS/osfmk/kern/zalloc.h |             os_log_error:72:
+3660ab88e8284568fadede4bd52175195c928039916ce7c17cb056e2155c8d9a  /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/kernel/kernel.macho
