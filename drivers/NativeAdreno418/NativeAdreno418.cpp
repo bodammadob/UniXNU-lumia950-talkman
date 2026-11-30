@@ -286,15 +286,28 @@ bool NativeAdreno418::railUp()
               "rail is not touched\n");
         return false;
     }
+    // Both FTS2.5 blocks on USID 3 (see kGfxRailBases in the header): the GX
+    // parent is one of them and the assignment is not measured yet. Raising
+    // the wrong one is what boot 5 proved: the CX domain powered and the GX
+    // domain's PWR_ON never set.
+    bool allRaised = true;
+    for (uint32_t which = 0; which < lumia950::kGfxRailBaseCount; ++which) {
+        if (!raiseRail(lumia950::kGfxRailSid, lumia950::kGfxRailBases[which])) { allRaised = false; }
+    }
+    return allRaised;
+}
+
+bool NativeAdreno418::raiseRail(uint8_t sid, uint16_t base)
+{
     uint8_t type = 0, subtype = 0, status = 0, range = 0, vset = 0, enable = 0;
-    if (!native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailType, &type) ||
-        !native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailSubtype, &subtype) ||
-        !native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailStatus, &status) ||
-        !native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailRange, &range) ||
-        !native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailVset, &vset) ||
-        !native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailEnable, &enable)) {
+    if (!native_spmi_read(sid, base + lumia950::kGfxRailType, &type) ||
+        !native_spmi_read(sid, base + lumia950::kGfxRailSubtype, &subtype) ||
+        !native_spmi_read(sid, base + lumia950::kGfxRailStatus, &status) ||
+        !native_spmi_read(sid, base + lumia950::kGfxRailRange, &range) ||
+        !native_spmi_read(sid, base + lumia950::kGfxRailVset, &vset) ||
+        !native_spmi_read(sid, base + lumia950::kGfxRailEnable, &enable)) {
         IOLog("NativeAdreno418: the graphics rail registers did not read (SID %u base 0x%04x)\n",
-              lumia950::kGfxRailSid, lumia950::kGfxRailBase);
+              sid, base);
         return false;
     }
     // NativeCpuClock's FTS mapping: steps of 5 mV (range 0) or 10 mV (range 1)
@@ -303,13 +316,14 @@ bool NativeAdreno418::railUp()
     const uint32_t floorMv = subtype == 0x09 ? ((range & 1) ? 160 : 80) : 0;
     native_adreno418_rail_vset = vset;
     IOLog("NativeAdreno418: graphics rail (SID %u base 0x%04x): type 0x%02x/0x%02x status 0x%02x "
-          "range %u vset %u (%u mV) enable 0x%02x\n", lumia950::kGfxRailSid, lumia950::kGfxRailBase,
+          "range %u vset %u (%u mV) enable 0x%02x\n", sid, base,
           type, subtype, status, range, vset, floorMv + step * vset, enable);
     // The rail identity is the phone's to prove: NativeCpuClock refuses an FTS
     // block whose type does not match the rail it expects, and so does this
-    // driver. The type/subtype pair in BoardConstants is what the same FTS
-    // scheme reads on the cluster rails; a mismatch here means the base address
-    // or the slave id is wrong, and a wrong rail writes are refused.
+    // driver. The type/subtype pair is what the same FTS2.5 scheme reads on the
+    // cluster rails and on the two USID 3 blocks the handset probe measured; a
+    // mismatch here means the base address or the slave id is wrong, and a
+    // wrong rail writes are refused.
     if (type != 0x1c || subtype != 0x09) {
         IOLog("NativeAdreno418: not the FTS type the cluster rails read (0x1c/0x09); "
               "rail writes refused\n");
@@ -320,9 +334,8 @@ bool NativeAdreno418::railUp()
         return true;
     }
     uint8_t now = 0;
-    if (!native_spmi_write(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailVset,
-                           lumia950::kGfxRailVsetValue) ||
-        (IODelay(1000), !native_spmi_read(lumia950::kGfxRailSid, lumia950::kGfxRailBase + lumia950::kGfxRailVset, &now)) ||
+    if (!native_spmi_write(sid, base + lumia950::kGfxRailVset, lumia950::kGfxRailVsetValue) ||
+        (IODelay(1000), !native_spmi_read(sid, base + lumia950::kGfxRailVset, &now)) ||
         now != lumia950::kGfxRailVsetValue) {
         IOLog("NativeAdreno418: the graphics rail did not take %u mV (reads 0x%02x)\n",
               80u + 5u * lumia950::kGfxRailVsetValue, now);

@@ -25,6 +25,14 @@
 namespace lumia950 {
 constexpr uint8_t kGfxRailSid = 3;
 constexpr uint16_t kGfxRailBase = 0x1700;
+// Boot 5 raised USID 3 / 0x1700 to 980 mV and CX powered but the GX domain's
+// PWR_ON never set: the GX parent is the other FTS2.5 block on USID 3
+// (0x1a00). In Android both blocks sit at 940 mV together when the screen is
+// on, so the rail assignment between 0x1700 and 0x1a00 is not known yet; both
+// are raised until the GX enable says which one is the graphics parent, then
+// this bisects down to one.
+constexpr uint16_t kGfxRailBases[] = {0x1700, 0x1a00};
+constexpr uint32_t kGfxRailBaseCount = sizeof(kGfxRailBases) / sizeof(kGfxRailBases[0]);
 // The FTS2.5 register block, one register each, as NativeCpuClock reads it on
 // the PM8994 cluster rails (type 0x1c, subtype 0x09: 5 mV steps from 80 mV at
 // range 0, 10 mV from 160 mV at range 1).
@@ -89,6 +97,7 @@ private:
     bool gdscOn(uint32_t byteOffset, const char *name);
     bool branchOn(uint32_t byteOffset, const char *name);
     bool railUp();
+    bool raiseRail(uint8_t sid, uint16_t base);
 
     // Rung 4: the a418 register program, then the ring, microcode and the
     // CP_MEM_WRITE self-test the Z5C driver uses as its proof.
