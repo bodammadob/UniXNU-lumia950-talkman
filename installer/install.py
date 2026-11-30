@@ -251,7 +251,10 @@ def stage_preflight(ctx: Context) -> None:
                 "Boot Shim -> lk2nd. The installer copies the default entry for iOS anyway.")
     crypto = ctx.phone.getprop("ro.crypto.state")
     ios = gpt.by_name("ios")
-    if ios is None and crypto not in ("", "unencrypted"):
+    # "unsupported" is the bullhead build's value for no encryption at all: /data mounts as a
+    # plain rw ext4, which is what the check is really after (state "encrypted" with FDE would
+    # stop TWRP's resize2fs; an unencrypted or file-encrypted ext4 volume is fine to shrink).
+    if ios is None and crypto not in ("", "unencrypted", "unsupported"):
         raise InstallError(f"/data is {crypto}; TWRP cannot shrink an encrypted userdata here")
     ctx.log("  ios partition: " + (f"p{ios.index}, {ios.sectors * gpt.sector_size / 2**30:.2f} GiB" if ios
                                    else "not yet (the partition stage makes it)"))
