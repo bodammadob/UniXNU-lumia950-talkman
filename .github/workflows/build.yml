@@ -56,6 +56,12 @@ jobs:
           else
             git -C unixnu apply "$GITHUB_WORKSPACE/ci/unixnu-16x.patch"
           fi
+          # The pinned base registers drivers/NativeMetal at c6d29caa, which upstream no
+          # longer serves (the repository was restructured on 2026-11-25 and the commit
+          # became unreachable; run 46416639600 died fetching it). This board links no
+          # NativeMetal — its archive list names no NativeMetal builder — so skip it rather
+          # than lose the kernel job to a module nothing here uses.
+          git -C unixnu config submodule.drivers/NativeMetal.update none
 
       - name: Parse board.toml and the defconfig
         run: |
@@ -488,6 +494,9 @@ jobs:
           else
             git -C unixnu apply "$GITHUB_WORKSPACE/ci/unixnu-16x.patch"
           fi
+          # See the validate job's note: the pinned base's NativeMetal gitlink is
+          # unreachable upstream, and this board links no NativeMetal.
+          git -C unixnu config submodule.drivers/NativeMetal.update none
           # The board's own overlay (docs/lumia950xl/INSTALL.md step 5): the XNU patches that
           # define the symbols the drivers link against (native_aks_*, native_console_muted, ...)
           # and the build-script change for NativeSdhci.
