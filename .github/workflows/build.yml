@@ -1,4 +1,4 @@
-name: build
+name: "UniXNU Lumia 950 (talkman)"
 
 on:
   push:
