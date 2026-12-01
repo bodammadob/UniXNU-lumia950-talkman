@@ -481,8 +481,12 @@ void raiseA57To960(int a57DeciC)
         return;
     }
     const uint32_t before = mux.read(kMuxOffset);
-    if (((before >> 1) & 3) != 1 || ((before >> 3) & 3) != 0 || (pll.read(kPllMode) & (kModeOutCtrl | kModeResetN))) {
-        IOLog("NativeCpuClock: a57 mux 0x%08x / pll0 mode 0x%08x not lf pll1 with pll0 idle, a57 unchanged\n", before,
+    // The requirement is that the low-frequency mux carries PLL1's main output: PLL0 is then unused by the
+    // mux and may be reprogrammed. On the Lumia the firmware leaves every PLL locked and released
+    // (boot 3: pll0 mode 0x80000007 with the mux already on PLL1), so PLL0's own mode bits are not evidence
+    // of anything; what matters is which clock the mux selects.
+    if (((before >> 1) & 3) != 1 || ((before >> 3) & 3) != 0) {
+        IOLog("NativeCpuClock: a57 mux 0x%08x (pll0 mode 0x%08x) not lf pll1, a57 unchanged\n", before,
               pll.read(kPllMode));
         return;
     }
