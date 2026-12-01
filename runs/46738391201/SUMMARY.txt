@@ -1,0 +1,8 @@
+run 46738391201 attempt 1 sha d6d5f3c8df0a5434cd72906d980e28fe8d4b7282 status success
+Tue Dec  1 20:44:08 UTC 2026
+6062: 1413 |                                             "(kcdata_memcpy error: %d, length: %ld)\n",
+6068: 1418 |                                     "(os_reason_alloc_buffer error: %d, kcdata error: %d, length: %ld)\n",
+7507: 1364 |                 IOLog("IOPolledFilePollersSetup for corefile failed with error: 0x%x\n", err);
+159181: 1386 |                 NETEM_LOG(LOG_ERR, "| error: invalid scheduler model %d",
+159192: 1392 |                 NETEM_LOG(LOG_ERR, "| error: corruption_p %d > %d",
+ca8f5c33635deb6f4df529817f4c593b2c45f2e282a9656e15f420b3d29c0b72  /Users/runner/work/UniXNU-lumia950-talkman/UniXNU-lumia950-talkman/out/lumia950/kernel/kernel.macho
