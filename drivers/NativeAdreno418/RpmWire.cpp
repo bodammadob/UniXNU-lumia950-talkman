@@ -60,31 +60,54 @@ struct Window {
 };
 
 Window smem;
+// The aux SMEM region (qcom,smem@6a00000's "aux-mem1", 0xfc428000): the RPM
+// allocates the SMD channel structs and fifos HERE, not in the DDR SMEM — the
+// TOC entry's reserved field carries the item's region base in bits 31:2
+// (smem_private.h: "bits 1:0 reserved, bits 31:2 aux smem base addr"). Boot
+// 10 proved it the hard way: reading item 18 at DDR offset 0x0 read the SMEM
+// header's version array (version[1] showed up as the remote half's fHEAD),
+// and the handshake writes landed on proc_comm, so the RPM never saw them.
+Window aux;
 Window doorbell;
 
 struct AccessContext {
     Window *smem;
+    Window *aux;
     Window *doorbell;
 };
-AccessContext accessContext = {&smem, &doorbell};
+AccessContext accessContext = {&smem, &aux, &doorbell};
+
+// The barrier the windows use. The kernel build is arm64 (dsb); the host test
+// build compiles the same file on x86, where a compiler fence is enough.
+inline void hwBarrier()
+{
+#if defined(__aarch64__) || defined(__arm64__)
+    hwBarrier();
+#else
+    __asm__ volatile("" ::: "memory");
+#endif
+}
+
+// Which window holds an address, virtual side.
+Window *windowFor(const AccessContext *windows, u64 address)
+{
+    if (windows->aux->covers(address, 4)) { return windows->aux; }
+    if (windows->smem->covers(address, 4)) { return windows->smem; }
+    if (windows->doorbell->covers(address, 4)) { return windows->doorbell; }
+    return nullptr;
+}
 
 bool accessTranslate(void *context, u64 address, bool writing, u64 *par)
 {
     if (!par) { return false; }
     AccessContext *windows = static_cast<AccessContext *>(context);
-    u64 physical = 0;
-    if (windows->smem->covers(address, 4)) {
-        physical = windows->smem->physical + (address - windows->smem->virtualBase());
-    } else if (windows->doorbell->covers(address, 4)) {
-        physical = windows->doorbell->physical;
-    } else {
-        return false;
-    }
+    Window *window = windowFor(windows, address);
+    if (!window) { return false; }
     // The checks in SmdMemory want PAR bits 44:12 = the physical page, the
-    // attribute byte 0 (device, uncached: both windows are inhibit-cache
+    // attribute byte 0 (device, uncached: all windows are inhibit-cache
     // mappings) and bit 0 clear.
     (void)writing;
-    *par = physical & 0x0000fffffffff000ull;
+    *par = (window->physical + (address - window->virtualBase())) & 0x0000fffffffff000ull;
     return true;
 }
 
@@ -92,43 +115,31 @@ bool accessRead32(void *context, u64 address, u32 *value)
 {
     if (!value) { return false; }
     AccessContext *windows = static_cast<AccessContext *>(context);
-    Window *window = nullptr;
-    if (windows->smem->covers(address, 4)) {
-        window = windows->smem;
-    } else if (windows->doorbell->covers(address, 4)) {
-        window = windows->doorbell;
-    } else {
-        return false;
-    }
-    asm volatile("dsb sy" ::: "memory");
+    Window *window = windowFor(windows, address);
+    if (!window) { return false; }
+    hwBarrier();
     *value = *reinterpret_cast<volatile uint32_t *>(
         window->base + (address - window->virtualBase()));
-    asm volatile("dsb sy" ::: "memory");
+    hwBarrier();
     return true;
 }
 
 bool accessWrite32(void *context, u64 address, u32 value)
 {
     AccessContext *windows = static_cast<AccessContext *>(context);
-    Window *window = nullptr;
-    if (windows->smem->covers(address, 4)) {
-        window = windows->smem;
-    } else if (windows->doorbell->covers(address, 4)) {
-        window = windows->doorbell;
-    } else {
-        return false;
-    }
-    asm volatile("dsb sy" ::: "memory");
+    Window *window = windowFor(windows, address);
+    if (!window) { return false; }
+    hwBarrier();
     *reinterpret_cast<volatile uint32_t *>(
         window->base + (address - window->virtualBase())) = value;
-    asm volatile("dsb sy" ::: "memory");
+    hwBarrier();
     return true;
 }
 
 bool accessBarrier(void *context)
 {
     (void)context;
-    asm volatile("dsb sy" ::: "memory");
+    hwBarrier();
     return true;
 }
 
@@ -150,6 +161,24 @@ rpm::MemoryAccess memoryAccess()
 struct HeapInfo { u32 initialized, freeOffset, heapRemaining, reserved; };
 struct TocEntry { u32 allocated, offset, size, reserved; };
 struct AllocEntry { char name[20]; u32 cid, type, refCount; };
+
+// A TOC entry's physical base: the reserved field's bits 31:2 hold the aux
+// region base shifted right by two (BASE_ADDR_MASK semantics); zero means the
+// DDR SMEM itself.
+u64 itemBase(const volatile TocEntry &entry)
+{
+    const u64 stored = entry.reserved;
+    return stored ? (stored << 2) : rpm::kSmemPhysical;
+}
+
+// The virtual base for a physical one.
+volatile uint8_t *virtualFor(u64 base)
+{
+    if (base == aux.physical) { return aux.base; }
+    if (base == smem.physical) { return smem.base; }
+    return nullptr;
+}
+
 
 constexpr u32 kHeapInfoOffset = 0xc0;
 constexpr u32 kTocOffset = 0xd0;
@@ -231,15 +260,21 @@ bool same(const volatile char *name, const char *wanted)
 bool bind(RpmLink &link)
 {
     if (link.memory.state != rpm::MemoryState::Empty) { return false; }
-    if (!smem.open(rpm::kSmemPhysical, rpm::kSmemBytes) || !doorbell.open(rpm::kRpmDoorbellPhysical, 4)) {
-        IOLog("NativeAdreno418 rpm: the SMEM or doorbell window would not map\n");
+    if (!smem.open(rpm::kSmemPhysical, rpm::kSmemBytes) ||
+        !aux.open(rpm::kMessageRamPhysical, 0x40000) ||
+        !doorbell.open(rpm::kRpmDoorbellPhysical, 4)) {
+        IOLog("NativeAdreno418 rpm: the SMEM, aux or doorbell window would not map\n");
         smem.close();
+        aux.close();
         doorbell.close();
         return false;
     }
-    IOLog("NativeAdreno418 rpm: SMEM at %p (0x%llx, %u bytes uncached), doorbell at %p\n",
+    IOLog("NativeAdreno418 rpm: SMEM at %p (0x%llx, %u bytes), aux at %p (0x%llx, 0x40000), "
+          "doorbell at %p — all uncached\n",
           reinterpret_cast<void *>(const_cast<uint8_t *>(smem.base)),
           static_cast<unsigned long long>(rpm::kSmemPhysical), rpm::kSmemBytes,
+          reinterpret_cast<void *>(const_cast<uint8_t *>(aux.base)),
+          static_cast<unsigned long long>(rpm::kMessageRamPhysical),
           reinterpret_cast<void *>(const_cast<uint8_t *>(doorbell.base)));
 
     const volatile HeapInfo *heap =
@@ -279,7 +314,7 @@ bool bind(RpmLink &link)
         IOLog("NativeAdreno418 rpm: SMSM apps entry 0x%x -> 0x%x\n",
               states[kSmsmAppsEntry], kSmsmAppsState);
         states[kSmsmAppsEntry] = kSmsmAppsState;
-        asm volatile("dsb sy" ::: "memory");
+        hwBarrier();
     } else {
         IOLog("NativeAdreno418 rpm: the SMSM state item is not allocated "
               "(item %u: allocated %u size %u); skipping the state write\n",
@@ -344,16 +379,34 @@ bool bind(RpmLink &link)
     link.controlOffset = controlItem.offset;
     link.fifoOffset = fifoItem.offset;
     link.fifoBytes = fifoItem.size / 2;
-    IOLog("NativeAdreno418 rpm: rpm_requests: channel %u, control SMEM+0x%x (%u bytes), "
-          "fifo SMEM+0x%x (%u bytes, %u per direction)\n", channel,
-          controlItem.offset, controlItem.size, fifoItem.offset, fifoItem.size, link.fifoBytes);
+
+    // Where each item lives: the TOC entry's reserved field carries the item's
+    // region base in bits 31:2; zero means the DDR SMEM itself. The channel
+    // items are expected in the aux region — the fork's message RAM.
+    const u64 controlBase = itemBase(controlItem);
+    const u64 fifoBase = itemBase(fifoItem);
+    IOLog("NativeAdreno418 rpm: rpm_requests: channel %u, control at 0x%llx+0x%x (%u bytes), "
+          "fifo at 0x%llx+0x%x (%u bytes, %u per direction)\n", channel,
+          static_cast<unsigned long long>(controlBase), controlItem.offset, controlItem.size,
+          static_cast<unsigned long long>(fifoBase), fifoItem.offset, fifoItem.size,
+          link.fifoBytes);
+
+    volatile uint8_t *controlVirtual = virtualFor(controlBase);
+    volatile uint8_t *fifoVirtual = virtualFor(fifoBase);
+    if (!controlVirtual || !fifoVirtual) {
+        IOLog("NativeAdreno418 rpm: the channel items live in an unknown region "
+              "(control base 0x%llx, fifo base 0x%llx)\n",
+              static_cast<unsigned long long>(controlBase),
+              static_cast<unsigned long long>(fifoBase));
+        return false;
+    }
 
     rpm::MemoryLayout layout = {};
-    layout.control = {rpm::kSmemPhysical + controlItem.offset,
-        reinterpret_cast<u64>(const_cast<uint8_t *>(smem.base) + controlItem.offset),
+    layout.control = {controlBase + controlItem.offset,
+        reinterpret_cast<u64>(const_cast<uint8_t *>(controlVirtual) + controlItem.offset),
         kControlBytes};
-    layout.fifo = {rpm::kSmemPhysical + fifoItem.offset,
-        reinterpret_cast<u64>(const_cast<uint8_t *>(smem.base) + fifoItem.offset),
+    layout.fifo = {fifoBase + fifoItem.offset,
+        reinterpret_cast<u64>(const_cast<uint8_t *>(fifoVirtual) + fifoItem.offset),
         fifoItem.size};
     layout.doorbell = {rpm::kRpmDoorbellPhysical,
         reinterpret_cast<u64>(const_cast<uint8_t *>(doorbell.base)), 4};
@@ -394,6 +447,12 @@ bool bind(RpmLink &link)
                snapshot.words[1] == 1 && snapshot.words[12] == 1 &&
                snapshot.words[9] == snapshot.words[10] && snapshot.words[20] == snapshot.words[21]) {
         IOLog("NativeAdreno418 rpm: the channel is still open from the previous boot; adopting\n");
+        const rpm::Result adopted = rpm::adoptMemory(link.memory);
+        if (adopted != rpm::Result::Ok) {
+            IOLog("NativeAdreno418 rpm: the open channel is not a stable adopt: %s\n",
+                  resultName(adopted));
+            return false;
+        }
         opened = rpm::adoptPipe(link.pipe, io, kControlBytes, link.fifoBytes, true, true);
     }
     if (opened != rpm::Result::Ok) {

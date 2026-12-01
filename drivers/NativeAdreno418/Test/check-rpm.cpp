@@ -91,7 +91,10 @@ void testPackets()
     Value duplicates[] = {{1, 10}, {1, 20}};
     expect(!encodeRequest(packet, 1, Set::Active, kGraphicsParent, duplicates, 2), "duplicate keys cannot silently override a vote");
     const Value missingKey = {0, 1};
-    expect(!encodeRequest(packet, 1, Set::Active, kGraphicsParent, &missingKey, 1), "zero key is refused");
+    // A zero key is legal now: the pmco macro votes use the macro index as
+    // the key, and macro 0 is key 0 (boots 5-10).
+    expect(encodeRequest(packet, 1, Set::Active, kGraphicsParent, &missingKey, 1),
+           "zero key is accepted (the pmco macro index)");
 
     const auto success = ack(7);
     expect(decode(success, 7).kind == AckKind::Accepted, "matching msg# ACK is accepted");

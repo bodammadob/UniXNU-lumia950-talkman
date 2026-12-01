@@ -14,8 +14,9 @@ bool validSpec(const VoteSpec &spec)
 {
     if (!spec.resource.type || (spec.set != Set::Active && spec.set != Set::Sleep) ||
         !spec.count || spec.count > kVoteValues || !spec.maximumAggregationQualified) { return false; }
+    // The keys need to be distinct but may be zero: the pmco macro votes use
+    // the macro index as the key, and macro 0 is key 0 (boots 5-10).
     for (u32 index = 0; index < spec.count; ++index) {
-        if (!spec.baseline[index].key) { return false; }
         for (u32 previous = 0; previous < index; ++previous) {
             if (spec.baseline[index].key == spec.baseline[previous].key) { return false; }
         }

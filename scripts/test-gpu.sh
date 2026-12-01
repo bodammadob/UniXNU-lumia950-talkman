@@ -31,6 +31,20 @@ done
   "$ROOT/drivers/NativeAdreno418/RpmCore.cpp" "$ROOT/drivers/NativeAdreno418/SmdPipe.cpp" \
   "$ROOT/drivers/NativeAdreno418/SmdMemory.cpp" \
   "$ROOT/drivers/NativeAdreno418/Test/check-smd-memory.cpp" -o "$OUT/check-smd-memory"
+"$CXX" -std=c++17 -Wall -Wextra -Werror -Wconversion -Wsign-conversion -fsanitize=address,undefined \
+  -I "$ROOT/drivers/NativeAdreno418" -I "$ROOT/drivers/NativeAdreno418/Test/stubs" \
+  "$ROOT/drivers/NativeAdreno418/RpmCore.cpp" "$ROOT/drivers/NativeAdreno418/SmdPipe.cpp" \
+  "$ROOT/drivers/NativeAdreno418/SmdMemory.cpp" "$ROOT/drivers/NativeAdreno418/RpmVotes.cpp" \
+  "$ROOT/drivers/NativeAdreno418/RpmWire.cpp" \
+  "$ROOT/drivers/NativeAdreno418/Test/check-rpmwire.cpp" -o "$OUT/check-rpmwire"
+"$CXX" -std=c++17 -Wall -Wextra -Werror -Wconversion -Wsign-conversion -fsanitize=address,undefined \
+  -I "$ROOT/drivers/NativeAdreno418" -I "$ROOT/drivers/NativeAdreno418/Test/stubs" \
+  "$ROOT/drivers/NativeAdreno418/RpmCore.cpp" "$ROOT/drivers/NativeAdreno418/SmdPipe.cpp" \
+  "$ROOT/drivers/NativeAdreno418/SmdMemory.cpp" "$ROOT/drivers/NativeAdreno418/RpmVotes.cpp" \
+  "$ROOT/drivers/NativeAdreno418/RpmWire.cpp" \
+  "$ROOT/drivers/NativeAdreno418/Test/check-rpmwire-peer.cpp" -o "$OUT/check-rpmwire-peer" -lpthread
+"$OUT/check-rpmwire-peer"
+"$OUT/check-rpmwire"
 "$OUT/check-smd-memory"
 "$CXX" -std=c++17 -Wall -Wextra -Werror -Wconversion -Wsign-conversion -fsanitize=address,undefined \
   -I "$ROOT/drivers/NativeAdreno418" "${sources[@]}" \

@@ -33,8 +33,9 @@ bool encodeRequest(Packet &packet, u32 messageId, Set set, Resource resource,
         !resource.type || !values || !valueCount || valueCount > kMaximumValues) {
         return false;
     }
+    // The keys must be distinct but may be zero: the pmco macro votes use
+    // the macro index as the key, and macro 0 is key 0 (boots 5-10).
     for (u32 index = 0; index < valueCount; ++index) {
-        if (!values[index].key) { return false; }
         for (u32 previous = 0; previous < index; ++previous) {
             if (values[index].key == values[previous].key) { return false; }
         }

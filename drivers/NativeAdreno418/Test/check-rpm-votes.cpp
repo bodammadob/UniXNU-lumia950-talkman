@@ -164,14 +164,14 @@ void testValidation()
         if (index == 0) { specs[0].count = 5; }
         if (index == 1) { specs[0].count = 0; }
         if (index == 2) { specs[0].baseline[1].key = 1; }
-        if (index == 3) { specs[0].baseline[0].key = 0; }
+        if (index == 3) { specs[0].baseline[0].key = specs[0].baseline[1].key; }
         if (index == 4) { specs[0].maximumAggregationQualified = false; }
         if (index == 5) { specs[0].resource.type = 0; }
         if (index == 6) { specs[0].set = static_cast<Set>(2); }
         if (index == 7) { specs[1] = specs[0]; }
         const VoteResult result = bindVotes(bank, session, specs, 2, index != 8, index != 9);
         expect(result != VoteResult::Ok && bank.state == VoteState::Empty && peer.sends == 0,
-            "unknown aggregation, duplicate keys/resources and unqualified baselines refuse atomically");
+            "unknown aggregation, duplicate keys/resources and unqualified baselines refuse atomically (key 0 is legal — the pmco macro index)");
     }
     Fixture fixture;
     const Value duplicates[] = {{kRateKey, 200}, {kRateKey, 300}};
