@@ -82,7 +82,7 @@ AccessContext accessContext = {&smem, &aux, &doorbell};
 inline void hwBarrier()
 {
 #if defined(__aarch64__) || defined(__arm64__)
-    hwBarrier();
+    asm volatile("dsb sy" ::: "memory");
 #else
     __asm__ volatile("" ::: "memory");
 #endif
