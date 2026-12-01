@@ -1,0 +1,8 @@
+run 46698615092 attempt 1 sha 5287decb85d7cbf2f3c7af7ebda0c8cfc5c9b101 status success
+Tue Dec  1 17:13:54 UTC 2026
+6062: 1413 |                                             "(kcdata_memcpy error: %d, length: %ld)\n",
+6068: 1418 |                                     "(os_reason_alloc_buffer error: %d, kcdata error: %d, length: %ld)\n",
+7508: 1364 |                 IOLog("IOPolledFilePollersSetup for corefile failed with error: 0x%x\n", err);
+104466:/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/xnu-work/bsd/net/network_agent.c |         os_log_error:/Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/xnu-work/osfmk/kern/kalloc.h:512(513:25: warning: cast from 'void (*)(vm_allocation_site_t *)' (aka 'void (*)(struct vm_allocation_site *)') to 'typeof (__zone_site_register(&site)) (*)(const void *)' (aka 'void (*)(const void *)') converts to incompatible function type [-Wcast-function-type-strict]
+159106: 1386 |                 NETEM_LOG(LOG_ERR, "| error: invalid scheduler model %d",
+5342bfc90cd9a0daf6c50b4367bc3cec49b7b5a0a6cd4e9f3ef74a320eba5dc8  /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/kernel/kernel.macho
