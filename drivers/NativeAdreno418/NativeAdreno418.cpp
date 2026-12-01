@@ -158,6 +158,9 @@ bool NativeAdreno418::identify()
     native_adreno418_gdscr_gx = gdscrGx;
     native_adreno418_gdscr_cx = gdscrCx;
 
+    /* probe-boot: an inert extra line; this build differs from the booting
+     * talkman.9 only by this string, to test content sensitivity of the boot. */
+    IOLog("NativeAdreno418: probe-boot sentinel 4f6f1128 content probe\n");
     IOLog("NativeAdreno418: %s; GX 0x%08x CX 0x%08x clocks core/AHB/timer "
           "0x%08x/0x%08x/0x%08x\n", probeResultName(result),
           gdscrGx, gdscrCx, snapshot.power.coreClock, snapshot.power.ahbClock,
