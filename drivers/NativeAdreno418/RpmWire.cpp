@@ -168,6 +168,16 @@ constexpr u32 kControlBytes = 88;
 // edge. In the handset's allocation table it reads 0x20f (15 | packet << 8)
 // on the cid 4 entry.
 constexpr u32 kRpmAppsType = 15;
+// The presence markers the RPM reads before serving SMD traffic, measured on
+// the handset while Android ran: the SMEM version array entry 0 = 11 (the
+// fixed item 3 lives in the header at 0x40, 32 entries of 4 bytes), and the
+// SMSM shared state (TOC item 85, 8 entries of 4 bytes) entry 0 = 0x1029
+// (SMSM_INIT | SMSM_SMDINIT | SMSM_RPCINIT | SMSM_PROC_AWAKE).
+constexpr u32 kVersionArrayOffset = 0x40;
+constexpr u32 kSmemVersion = 0xb0000;   // SMEM_VERSION (11) << 16
+constexpr u32 kSmsmStateItem = 85;
+constexpr u32 kSmsmAppsEntry = 0;
+constexpr u32 kSmsmAppsState = 0x1029;
 
 rpm::Resource kSupply = {0x62706d73, 2};     // "smpb" / smpb2 regulator-s2-corner
 rpm::Resource kOcmem = {0x6f636d70, 0};      // "pmco", id per region
@@ -247,6 +257,34 @@ bool bind(RpmLink &link)
     u32 allocatedCount = 0;
     for (u32 index = 0; index < kTocEntries; ++index) { allocatedCount += toc[index].allocated != 0; }
     IOLog("NativeAdreno418 rpm: TOC has %u allocated items\n", allocatedCount);
+
+    // The presence markers the RPM's firmware reads before it serves SMD
+    // traffic from the applications side (Android writes both, measured live:
+    // version[0] = 0xb0000 and SMSM apps entry = 0x1029):
+    //   - the SMEM version array, fixed item 3 at header offset 0x40;
+    //   - the SMSM shared state, TOC item 85, entry 0 = the apps.
+    volatile u32 *versionArray =
+        reinterpret_cast<volatile u32 *>(smem.base + kVersionArrayOffset);
+    IOLog("NativeAdreno418 rpm: version[apps] 0x%x -> 0x%x\n",
+          versionArray[kSmsmAppsEntry], kSmemVersion);
+    versionArray[kSmsmAppsEntry] = kSmemVersion;
+
+    const volatile TocEntry &smsmItem = toc[kSmsmStateItem];
+    if (smsmItem.allocated && smsmItem.size >= (kSmsmAppsEntry + 1) * 4) {
+        volatile u32 *states =
+            reinterpret_cast<volatile u32 *>(smem.base + smsmItem.offset);
+        IOLog("NativeAdreno418 rpm: SMSM state (item %u at SMEM+0x%x): "
+              "0x%08x 0x%08x 0x%08x\n", kSmsmStateItem, smsmItem.offset,
+              states[0], states[1], states[2]);
+        IOLog("NativeAdreno418 rpm: SMSM apps entry 0x%x -> 0x%x\n",
+              states[kSmsmAppsEntry], kSmsmAppsState);
+        states[kSmsmAppsEntry] = kSmsmAppsState;
+        asm volatile("dsb sy" ::: "memory");
+    } else {
+        IOLog("NativeAdreno418 rpm: the SMSM state item is not allocated "
+              "(item %u: allocated %u size %u); skipping the state write\n",
+              kSmsmStateItem, smsmItem.allocated, smsmItem.size);
+    }
 
     const volatile TocEntry &allocTable = toc[kAllocTableItem];
     if (!allocTable.allocated || allocTable.size != kAllocEntries * sizeof(AllocEntry)) {
@@ -360,6 +398,20 @@ bool bind(RpmLink &link)
     }
     if (opened != rpm::Result::Ok) {
         IOLog("NativeAdreno418 rpm: the channel would not open: %s\n", resultName(opened));
+        // What the remote did while we waited decides the next move: state
+        // flags moving means the handshake semantics need adjusting; a silent
+        // remote half means the notification or the presence markers are the
+        // suspect.
+        rpm::ChannelSnapshot after = {};
+        if (rpm::snapshotChannel(link.memory, after) == rpm::Result::Ok) {
+            IOLog("NativeAdreno418 rpm: channel after the failed open: "
+                  "local state %u dtr %u cts %u fhead %u ftail %u fstate %u rd/wr %u/%u, "
+                  "remote state %u dtr %u fhead %u ftail %u fstate %u rd/wr %u/%u\n",
+                  after.words[0], after.words[1], after.words[2], after.words[5],
+                  after.words[6], after.words[7], after.words[9], after.words[10],
+                  after.words[11], after.words[12], after.words[16], after.words[17],
+                  after.words[18], after.words[20], after.words[21]);
+        }
         return false;
     }
     link.pipeOpen = true;

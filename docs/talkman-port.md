@@ -318,3 +318,24 @@ The host checks this branch already passes:
   virtual base.
 - GX refused again (0x08282000) as expected: no votes were cast. The next
   boot carries the actual snapshot, handshake and vote acks.
+
+### 2026-12-01 — boots 9: the right channel binds; the RPM ignores the open handshake
+
+- Boot 9 (talkman.8): discovery correct — channel 4 (type 0x20f), control
+  SMEM+0x0 (88 B), fifo SMEM+0x200 (2048 B, 1024 per direction), memory
+  binding accepted, and the channel snapshot is FRESH (local 0/0/0, remote
+  0/0/0 — the RPM reset its side when the apps went away). openPipe wrote
+  local OPENING + doorbell and timed out after 500 ms: the RPM never moved.
+- The doorbell is right: the smem DT makes one IPC register 0xf900d008 with
+  one bit per edge (modem 0x1000, adsp 0x100, rpm 0x1); qcom,smd-rpm says
+  offset 0 bitmask 1 — the fork writes exactly that.
+- The suspect: the RPM gates SMD service on the apps' presence markers,
+  which Android writes and this driver did not. Measured live on the handset:
+  smem version array entry 0 = 11 (0xb0000, the fixed item 3 at header
+  offset 0x40) and the SMSM shared state (TOC item 85, 32 B = 8 entries)
+  entry 0 = 0x1029 = SMSM_INIT|SMSM_SMDINIT|SMSM_RPCINIT|SMSM_PROC_AWAKE.
+- Boot 10 changes: the driver writes version[0] = 0xb0000 and, if TOC item
+  85 is allocated, SMSM entry 0 = 0x1029 before the handshake, and on an
+  open failure it snapshots the channel again and logs every half-channel
+  flag — state movement would mean the semantics need adjusting, silence
+  means the presence markers or the doorbell are still the suspect.
