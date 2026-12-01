@@ -40,7 +40,6 @@ Result snapshotChannel(MemoryBinding &binding, ChannelSnapshot &snapshot);
 bool idleAndEmpty(const ChannelSnapshot &snapshot, u32 fifoBytes);
 bool closedAndEmpty(const ChannelSnapshot &snapshot, u32 fifoBytes);
 Result claimMemory(MemoryBinding &binding, bool firmwareExited, bool exclusiveOwner);
-Result adoptMemory(MemoryBinding &binding);
 Result retireMemory(MemoryBinding &binding, const SmdPipe &pipe);
 SmdIo memoryIo(MemoryBinding &binding);
 

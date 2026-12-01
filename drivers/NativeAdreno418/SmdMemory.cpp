@@ -209,23 +209,6 @@ bool idleAndEmpty(const ChannelSnapshot &snapshot, u32 fifoBytes)
     return true;
 }
 
-bool openAndEmpty(const ChannelSnapshot &snapshot, u32 fifoBytes)
-{
-    if (fifoBytes < 512 || fifoBytes > 65536 || (fifoBytes & (fifoBytes - 1))) { return false; }
-    // Both halves agree the channel is open (state 2, or 3 while the previous
-    // owner finishes) and the fifos are drained: reader equals writer.
-    if (snapshot.words[0] != 2 && snapshot.words[0] != 3) { return false; }
-    if (snapshot.words[11] != 2 && snapshot.words[11] != 3) { return false; }
-    if (snapshot.words[1] != 1 || snapshot.words[12] != 1) { return false; }
-    for (u32 endpoint = 0; endpoint < 2; ++endpoint) {
-        const u32 half = endpoint * 11;
-        const u32 reader = snapshot.words[half + 9], writer = snapshot.words[half + 10];
-        if (reader != writer ||
-            reader >= fifoBytes || (reader & 3)) { return false; }
-    }
-    return true;
-}
-
 bool closedAndEmpty(const ChannelSnapshot &snapshot, u32 fifoBytes)
 {
     return snapshot.words[11] == 0 && idleAndEmpty(snapshot, fifoBytes);
@@ -261,30 +244,6 @@ Result claimMemory(MemoryBinding &binding, bool firmwareExited, bool exclusiveOw
     const Result qualified = stableIdle(binding);
     if (qualified == Result::Ok) { binding.state = MemoryState::Owned; }
     return qualified;
-}
-
-Result adoptMemory(MemoryBinding &binding)
-{
-    if (binding.state != MemoryState::Observed) { return Result::NotReady; }
-    // The adopted channel is open (the previous boot's owner never closed
-    // it), so the idle qualification swaps for open-and-empty; the snapshot
-    // still has to be stable across samples before the memory is ours.
-    if (!mappingsCurrent(binding)) { fail(binding); return Result::NotReady; }
-    ChannelSnapshot previous = {};
-    for (u32 sample = 0; sample < 8; ++sample) {
-        ChannelSnapshot current = {};
-        if (snapshotChannel(binding, current) != Result::Ok) { return Result::IoError; }
-        if (!openAndEmpty(current, binding.layout.fifo.bytes / 2)) { return Result::NotReady; }
-        if (sample) {
-            for (u32 index = 0; index < 22; ++index) {
-                if (previous.words[index] != current.words[index]) { return Result::NotReady; }
-            }
-        }
-        previous = current;
-        if (sample != 7) { binding.access.delayUs(binding.access.context, 1000); }
-    }
-    binding.state = MemoryState::Owned;
-    return Result::Ok;
 }
 
 Result retireMemory(MemoryBinding &binding, const SmdPipe &pipe)
