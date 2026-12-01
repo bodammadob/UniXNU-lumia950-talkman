@@ -31,10 +31,20 @@ inline void *g_virtual(unsigned long long physical)
     return static_cast<unsigned char *>(g_fixtures()[physical]) + (physical & 0xfff);
 }
 
+class IOMemoryMap;
+
+// Maps that a window never released (a bind that refused early) would leak;
+// the registry frees every map left behind at process exit.
+inline std::map<IOMemoryMap *, bool> &g_liveMaps()
+{
+    static std::map<IOMemoryMap *, bool> live;
+    return live;
+}
+
 class IOMemoryMap {
 public:
     IOMemoryMap(unsigned long long physical, unsigned long bytes) :
-        physical(physical), bytes(bytes) {}
+        physical(physical), bytes(bytes) { g_liveMaps()[this] = true; }
     void *getVirtualAddress()
     {
         void *&slot = g_fixtures()[physical];
@@ -42,7 +52,11 @@ public:
         return static_cast<char *>(slot) + (physical & 0xfff);
     }
     unsigned long getLength() { return bytes; }
-    void release() { delete this; }
+    void release()
+    {
+        g_liveMaps().erase(this);
+        delete this;
+    }
 
 private:
     unsigned long long physical;
@@ -65,3 +79,11 @@ private:
     unsigned long long physical;
     unsigned long bytes;
 };
+
+struct MapJanitor {
+    ~MapJanitor()
+    {
+        for (const auto &entry : g_liveMaps()) { delete entry.first; }
+    }
+};
+inline const MapJanitor g_mapJanitor;
