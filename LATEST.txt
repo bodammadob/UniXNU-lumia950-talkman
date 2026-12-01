@@ -1,0 +1,8 @@
+run 46743539420 attempt 1 sha 6312aaa0198a3539af9c9f6f6aee30473c842767 status success
+Tue Dec  1 21:11:39 UTC 2026
+6060: 1413 |                                             "(kcdata_memcpy error: %d, length: %ld)\n",
+6066: 1418 |                                     "(os_reason_alloc_buffer error: %d, kcdata error: %d, length: %ld)\n",
+7504: 1364 |                 IOLog("IOPolledFilePollersSetup for corefile failed with error: 0x%x\n", err);
+119006: 1049 |         os_log_error:335:7: warning: mixing declarations and code is incompatible with standards before C99 [-Wdeclaration-after-statement]
+145646: 1386 |                 NETEM_LOG(LOG_ERR, "| error: invalid scheduler model %d",
+1af524bca15713ca4720eeb5e6637f76de6fcc1a5aeff40dc0a7855d5c543baf  /Users/runner/work/UniXNU-lumia950-talkman/UniXNU-lumia950-talkman/out/lumia950/kernel/kernel.macho
