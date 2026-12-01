@@ -40,6 +40,7 @@ volatile uint32_t native_adreno418_power_polls   = 0;   // reads spent waiting o
 volatile uint32_t native_adreno418_rail_vset    = 0;   // the graphics rail's set point, 5 mV units
 volatile uint32_t native_adreno418_rb_base      = 0;   // the ring's physical address
 volatile uint32_t native_adreno418_selftest     = 0;   // 1: the CP wrote both marker words
+volatile uint32_t native_adreno418_rpm          = 0;   // 1: rpm_requests open and the votes held
 }
 
 namespace {

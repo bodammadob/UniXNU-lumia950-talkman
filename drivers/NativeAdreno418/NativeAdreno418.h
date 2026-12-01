@@ -101,7 +101,7 @@ private:
     bool raiseRail(uint8_t sid, uint16_t base);
     bool rpmPower();
 
-    wire::RpmLink rpm_ = {};
+    adreno::wire::RpmLink rpm_ = {};
 
     // Rung 4: the a418 register program, then the ring, microcode and the
     // CP_MEM_WRITE self-test the Z5C driver uses as its proof.
