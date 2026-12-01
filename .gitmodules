@@ -1,0 +1,9 @@
+[submodule "drivers/Adreno740"]
+	path = drivers/Adreno740
+	url = https://github.com/UniXNU/Adreno740.git
+[submodule "drivers/AdrenoMetal"]
+	path = drivers/AdrenoMetal
+	url = https://github.com/UniXNU/AdrenoMetal.git
+[submodule "kits/Sm8550Platform"]
+	path = kits/Sm8550Platform
+	url = https://github.com/UniXNU/UniXNU-sm8550-common.git
