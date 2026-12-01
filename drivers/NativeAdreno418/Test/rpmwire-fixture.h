@@ -63,6 +63,7 @@ inline void writeAllocTable(u8 *smem)
 
 inline void resetFixture()
 {
+    for (auto &fixture : g_fixtures()) { std::free(fixture.second); }
     g_fixtures().clear();
     g_placeFixture(0x6a00000, 0x200000);
     g_placeFixture(kAuxBase, 0x40000);
