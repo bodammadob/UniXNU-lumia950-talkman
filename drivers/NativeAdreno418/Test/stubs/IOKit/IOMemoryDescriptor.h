@@ -39,8 +39,11 @@ class IOMemoryMap;
 // every map reachable, which is enough.
 inline std::vector<IOMemoryMap *> &g_mapArena()
 {
-    static std::vector<IOMemoryMap *> arena;
-    return arena;
+    // Heap-allocated and deliberately never destroyed: a function-local
+    // static vector would run its destructor before LeakSanitizer scans,
+    // freeing the very pointers that keep the maps reachable.
+    static std::vector<IOMemoryMap *> *arena = new std::vector<IOMemoryMap *>();
+    return *arena;
 }
 
 class IOMemoryMap {
