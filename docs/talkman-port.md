@@ -300,3 +300,21 @@ The host checks this branch already passes:
   every ack is logged; failures are logged, not fatal — the GX GDSC poll
   below stays the verdict the boot log carries.
 - powerCold() now runs: rail (SPMI) -> RPM bind + votes -> CX -> GX -> clocks.
+
+### 2026-12-01 — boot 8: the RPM wire ran; two bugs found and fixed
+
+- The bring-up reached the RPM step with the rail fully ready (both USID 3
+  blocks 0x81 at 980 mV) and CX powered. The allocation-table scan found the
+  channel family exactly as measured: [4] rpm_requests cid 4 type 0x20f ref 2
+  (the apps<->RPM edge), [5] cid 5 type 0x210, [6] cid 6 type 0x211,
+  [7] cid 7 type 0x213 (the restricted mdmsw/adsp/tz edges).
+- Bug 1: the name search kept the LAST rpm_requests entry (cid 7, restricted),
+  so the bind targeted the wrong channel. Fixed: the entry whose channel type
+  (low byte) is SMD_APPS_RPM (15) — cid 4, type 0x20f.
+- Bug 2: the Window offset arithmetic translated virtual addresses with the
+  physical base (address - physical), so every PAR check failed and
+  observeMemory refused the binding with NotReady — which is also proof the
+  validation gates do their job. Fixed: the window now converts through its
+  virtual base.
+- GX refused again (0x08282000) as expected: no votes were cast. The next
+  boot carries the actual snapshot, handshake and vote acks.

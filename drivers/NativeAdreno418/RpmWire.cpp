@@ -49,10 +49,13 @@ struct Window {
         map = nullptr;
         base = nullptr;
     }
+    // The window's virtual base: the MemoryLayout addresses are virtual, so
+    // every physical translation and every dereference go virtual -> offset.
+    u64 virtualBase() const { return reinterpret_cast<u64>(base); }
     bool covers(u64 address, u32 size) const
     {
-        return base && address >= physical && size <= bytes &&
-            address - physical <= bytes - size;
+        return base && address >= virtualBase() && size <= bytes &&
+            address - virtualBase() <= bytes - size;
     }
 };
 
@@ -71,7 +74,7 @@ bool accessTranslate(void *context, u64 address, bool writing, u64 *par)
     AccessContext *windows = static_cast<AccessContext *>(context);
     u64 physical = 0;
     if (windows->smem->covers(address, 4)) {
-        physical = windows->smem->physical + (address - windows->smem->physical);
+        physical = windows->smem->physical + (address - windows->smem->virtualBase());
     } else if (windows->doorbell->covers(address, 4)) {
         physical = windows->doorbell->physical;
     } else {
@@ -99,7 +102,7 @@ bool accessRead32(void *context, u64 address, u32 *value)
     }
     asm volatile("dsb sy" ::: "memory");
     *value = *reinterpret_cast<volatile uint32_t *>(
-        window->base + (address - window->physical));
+        window->base + (address - window->virtualBase()));
     asm volatile("dsb sy" ::: "memory");
     return true;
 }
@@ -117,7 +120,7 @@ bool accessWrite32(void *context, u64 address, u32 value)
     }
     asm volatile("dsb sy" ::: "memory");
     *reinterpret_cast<volatile uint32_t *>(
-        window->base + (address - window->physical)) = value;
+        window->base + (address - window->virtualBase())) = value;
     asm volatile("dsb sy" ::: "memory");
     return true;
 }
@@ -161,6 +164,10 @@ constexpr u32 kControlBaseItem = 14;  // SMEM_SMD_BASE_ID
 // (342-345). Both groups are consecutive, so fifo item = 338 + n.
 constexpr u32 kFifoBaseItem = 338;
 constexpr u32 kControlBytes = 88;
+// SMD_APPS_RPM, the channel type's low byte: the word-access, packet RPM
+// edge. In the handset's allocation table it reads 0x20f (15 | packet << 8)
+// on the cid 4 entry.
+constexpr u32 kRpmAppsType = 15;
 
 rpm::Resource kSupply = {0x62706d73, 2};     // "smpb" / smpb2 regulator-s2-corner
 rpm::Resource kOcmem = {0x6f636d70, 0};      // "pmco", id per region
@@ -260,8 +267,13 @@ bool bind(RpmLink &link)
         IOLog("NativeAdreno418 rpm:   [%2u] %-20.20s cid %2u type 0x%03x ref %u\n",
               index, entry.name, entry.cid, entry.type, entry.refCount);
         // msm-3.10 smd.c: ch->n = alloc_elm->cid, and the channel's smem items
-        // are base + n — the cid field, not the table index.
-        if (same(entry.name, "rpm_requests")) { found = static_cast<int>(index); }
+        // are base + n — the cid field, not the table index. The apps<->RPM
+        // channel is the rpm_requests entry whose channel type (low byte) is
+        // SMD_APPS_RPM (15); cid 5-7 are the restricted mdmsw/adsp/tz edges
+        // and must not be bound (boot 8: the last entry won without this).
+        if (same(entry.name, "rpm_requests") && (entry.type & 0xff) == kRpmAppsType) {
+            found = static_cast<int>(index);
+        }
     }
     if (found < 0) {
         IOLog("NativeAdreno418 rpm: no rpm_requests channel in the table\n");
