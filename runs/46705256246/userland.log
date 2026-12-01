@@ -1,0 +1,9 @@
+ld: warning: static initializer '_loaded' found in '/private/var/folders/20/jp1_0n3n7kndh6rnbqb5344m0000gn/T/inject-0ed2c5.o'. Use -no_inits to make this an error.  Use -no_warn_inits to suppress warning
+Identifier=gputest-55554944d37575ca0ebe347586c8eed4b03fa0a7
+Hash type=sha256 size=32
+CDHash=f9dc7e5a7ab4b5799e86762ee05322164b0fef76
+Identifier=libsuzuran.inject
+Hash type=sha256 size=32
+CDHash=6b541be41b4af8ad998479920591810e23b02c34
+945ce8897e4afba9a1bfdc8a6ec1def0fdfe54346043c0bb79162454a0a797ae  gputest
+9eba521e68e3967db6a5438385649e1a013126bdb4f7fe04a97b68eec7783fa7  libsuzuran.inject.dylib
