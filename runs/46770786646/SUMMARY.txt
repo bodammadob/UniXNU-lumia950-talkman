@@ -1,0 +1,7 @@
+run 46770786646 attempt 1 sha 758c53b41239b54f04c557e2de1e350e80078181 status failure
+Tue Dec  1 23:43:55 UTC 2026
+6064: 1413 |                                             "(kcdata_memcpy error: %d, length: %ld)\n",
+6070: 1418 |                                     "(os_reason_alloc_buffer error: %d, kcdata error: %d, length: %ld)\n",
+7511: 1364 |                 IOLog("IOPolledFilePollersSetup for corefile failed with error: 0x%x\n", err);
+81017: 8054 |                         NECP_DATA_TRACE_LOG_CONDITION3(debug, "   kdp_polled_coreSOCKET", false, "NECPfile_mode()In file included from /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/tree/.cache/xnu-work/iokit/Kernel/IONVRAM.cpp_, kdp_polled_corefile_error:1182:
+148808: 1386 |                 NETEM_LOG(LOG_ERR, "| error: invalid scheduler model %d",
