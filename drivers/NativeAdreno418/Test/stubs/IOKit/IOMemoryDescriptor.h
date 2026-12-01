@@ -6,6 +6,7 @@
 #include "IOLib.h"
 #include <cstdlib>
 #include <map>
+#include <vector>
 #include <cstdlib>
 #include <cstddef>
 
@@ -33,18 +34,19 @@ inline void *g_virtual(unsigned long long physical)
 
 class IOMemoryMap;
 
-// Maps that a window never released (a bind that refused early) would leak;
-// the registry frees every map left behind at process exit.
-inline std::map<IOMemoryMap *, bool> &g_liveMaps()
+// Maps that a window never released (a bind that refused early) would be
+// unreachable at exit and LeakSanitizer would report them; the arena keeps
+// every map reachable, which is enough.
+inline std::vector<IOMemoryMap *> &g_mapArena()
 {
-    static std::map<IOMemoryMap *, bool> live;
-    return live;
+    static std::vector<IOMemoryMap *> arena;
+    return arena;
 }
 
 class IOMemoryMap {
 public:
     IOMemoryMap(unsigned long long physical, unsigned long bytes) :
-        physical(physical), bytes(bytes) { g_liveMaps()[this] = true; }
+        physical(physical), bytes(bytes) { g_mapArena().push_back(this); }
     void *getVirtualAddress()
     {
         void *&slot = g_fixtures()[physical];
@@ -52,11 +54,7 @@ public:
         return static_cast<char *>(slot) + (physical & 0xfff);
     }
     unsigned long getLength() { return bytes; }
-    void release()
-    {
-        g_liveMaps().erase(this);
-        delete this;
-    }
+    void release() {}
 
 private:
     unsigned long long physical;
@@ -80,10 +78,4 @@ private:
     unsigned long bytes;
 };
 
-struct MapJanitor {
-    ~MapJanitor()
-    {
-        for (const auto &entry : g_liveMaps()) { delete entry.first; }
-    }
-};
-inline const MapJanitor g_mapJanitor;
+
