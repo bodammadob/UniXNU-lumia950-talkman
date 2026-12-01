@@ -180,7 +180,7 @@ void testMappings()
         Device invalid;
         MemoryLayout layout = invalid.layout;
         switch (mutation) {
-        case 0: layout.control.physical = 0x06a00000; break;
+        case 0: layout.control.physical = 0x77000000; break; // in neither window
         case 1: layout.control.bytes = 44; break;
         case 2: layout.control.address = 0; break;
         case 3: layout.control.address |= 1; break;
@@ -197,6 +197,27 @@ void testMappings()
         expect(observeMemory(rejected, layout, invalid.access()) == Result::Invalid &&
                invalid.translations == 0 && invalid.reads == 0 && invalid.writes == 0,
                "malformed or unsupported physical/virtual layout is refused before translation");
+    }
+    // The handset's rpm_requests channel lives in the DDR SMEM, not the message
+    // RAM: a control block and fifo inside the SMEM window qualify, and the
+    // doorbell may not alias them.
+    Device smemDevice;
+    smemDevice.layout.control = {kSmemPhysical, 0x50000000, 88};
+    smemDevice.layout.fifo = {kSmemPhysical + 0x2800, 0x50002800, 2048};
+    {
+        MemoryBinding bound = {};
+        expect(observeMemory(bound, smemDevice.layout, smemDevice.access()) == Result::Ok,
+               "a control block and fifo inside the DDR SMEM window qualify");
+        expect(smemDevice.reads == 0 && smemDevice.writes == 0,
+               "the layout probe translates but never reads or writes");
+    }
+    Device smemAlias;
+    smemAlias.layout = smemDevice.layout;
+    smemAlias.layout.doorbell.address = smemAlias.layout.fifo.address;
+    {
+        MemoryBinding rejected = {};
+        expect(observeMemory(rejected, smemAlias.layout, smemAlias.access()) == Result::Invalid,
+               "the doorbell still may not alias a SMEM-window channel");
     }
     Device crossed;
     crossed.layout.fifo.physical = kMessageRamPhysical + 0xff0;

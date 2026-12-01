@@ -19,6 +19,20 @@ bool inMessageRam(const MemoryRegion &region)
         region.bytes <= kMessageRamPhysical + kMessageRamBytes - region.physical;
 }
 
+bool inSmem(const MemoryRegion &region)
+{
+    return validRegion(region) && region.physical >= kSmemPhysical &&
+        region.physical < kSmemPhysical + kSmemBytes &&
+        region.bytes <= kSmemPhysical + kSmemBytes - region.physical;
+}
+
+// The channel's control block and FIFO may sit in the message RAM or in the
+// DDR SMEM; both are written by the RPM and must be uncached to be coherent.
+bool inSharedWindow(const MemoryRegion &region)
+{
+    return inMessageRam(region) || inSmem(region);
+}
+
 bool disjoint(u64 first, u32 firstBytes, u64 second, u32 secondBytes)
 {
     return first + firstBytes <= second || second + secondBytes <= first;
@@ -26,7 +40,7 @@ bool disjoint(u64 first, u32 firstBytes, u64 second, u32 secondBytes)
 
 bool validLayout(const MemoryLayout &layout)
 {
-    return inMessageRam(layout.control) && inMessageRam(layout.fifo) &&
+    return inSharedWindow(layout.control) && inSharedWindow(layout.fifo) &&
         layout.control.bytes == 88 && layout.fifo.bytes >= 1024 &&
         layout.fifo.bytes <= 131072 && !(layout.fifo.bytes & (layout.fifo.bytes - 1)) &&
         validRegion(layout.doorbell) && layout.doorbell.physical == kRpmDoorbellPhysical &&

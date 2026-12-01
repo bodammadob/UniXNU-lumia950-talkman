@@ -10,6 +10,7 @@
 #include "BoardConstants.h"
 #include "A418Init.h"
 #include "CommandStream.h"
+#include "RpmWire.h"
 
 // The graphics rail as NativeCpuClock and NativeTouch see the PMIC rails: an FTS
 // regulator reached over the SPMI channel. The 950's own device tree makes the
@@ -98,6 +99,9 @@ private:
     bool branchOn(uint32_t byteOffset, const char *name);
     bool railUp();
     bool raiseRail(uint8_t sid, uint16_t base);
+    bool rpmPower();
+
+    wire::RpmLink rpm_ = {};
 
     // Rung 4: the a418 register program, then the ring, microcode and the
     // CP_MEM_WRITE self-test the Z5C driver uses as its proof.

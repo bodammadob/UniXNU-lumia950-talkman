@@ -267,3 +267,36 @@ The host checks this branch already passes:
   then the GX GDSC enable as before. kgsl also programs the GMEM MPU bounds
   (0xfdd00000 + 0x1004/0x1008) when it claims the partition; the bring-up
   should set them for the whole graphics partition.
+
+### 2026-11-30 — the RPM channel is fully specified; RpmWire binds it
+
+- The smd debugfs `ch` dump on the handset settles the channel layout: the
+  APPS<->RPM edge's `rpm_requests` is channel ID 4 (the debugfs prints the
+  alloc table's cid), packet transfer type, FIFO 0x400 per direction, both
+  sides OPENED with drained pointers (APPS rd=wr=0x3b4, RPM rd=wr=0x338).
+- smd_alloc_channel() sets ch->n = alloc_elm->cid, so the SMEM items are
+  base + cid: control = TOC item 14 + cid (the 0x58 word-access structs at
+  items 18-21, cid 4-7), fifo = TOC item 338 + cid (the 2 KiB items 342-345).
+  The four streaming channels' structs (items 14-17, cid 0-3) pair with the
+  16 KiB fifos 338-341. Everything cross-checks with the SMEM table dump.
+- The fork's SmdPipe matches this channel word for word: the 88-byte
+  smd_shared_word_access (2 x 44-byte halves, SMD_SS_* states 0-6, fDSR/fCTS/
+  fCD flags, fHEAD/fTAIL/fSTATE, 20-byte packet headers, TX = first fifo
+  half), and SmdMemory's owned-control-word set is exactly the apps-owned
+  subset of the v1 word layout. The GLINK-native-looking word indices
+  coincide with the v1 word-access layout.
+- Two arrivals are legal at iOS boot and both are handled: a fresh channel
+  (claim + openPipe handshake) and a channel the previous boot left open —
+  the RPM does not reboot with the applications processor, so a stale-open,
+  drained channel is adopted (adoptPipe). The snapshot is logged either way.
+- SmdMemory now accepts control/fifo regions in the DDR SMEM window
+  (kSmemPhysical 0x6a00000, 2 MiB) as well as the message RAM; the host test
+  covers the SMEM-window acceptance and the doorbell aliasing rule.
+- New RpmWire.cpp: maps SMEM + doorbell uncached, parses the heap info and
+  TOC, scans the allocation table for rpm_requests, binds memory, pipe and
+  session, then casts six votes — the graphics supply corner (smpb id 2,
+  key "corn" = 5), the sixteen OCMEM macros (pmco ids 0-3, keys 0-3 = 2/on)
+  and the gfx3d RPM clock (clk2 id 1, key "KHz" = 300000). Every step and
+  every ack is logged; failures are logged, not fatal — the GX GDSC poll
+  below stays the verdict the boot log carries.
+- powerCold() now runs: rail (SPMI) -> RPM bind + votes -> CX -> GX -> clocks.

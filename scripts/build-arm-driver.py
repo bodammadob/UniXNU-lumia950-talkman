@@ -63,6 +63,7 @@ COMPONENTS = {
                     "drivers/NativeAdreno418/SmdPipe.cpp",
                     "drivers/NativeAdreno418/SmdMemory.cpp",
                     "drivers/NativeAdreno418/RpmVotes.cpp",
+                    "drivers/NativeAdreno418/RpmWire.cpp",
                     "drivers/NativeAdreno418/PowerController.cpp",
                     "drivers/NativeAdreno418/SpmiCore.cpp",
                     "drivers/NativeAdreno418/PinnedGraphics.cpp",

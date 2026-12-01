@@ -371,6 +371,26 @@ bool NativeAdreno418::raiseRail(uint8_t sid, uint16_t base)
     return false;
 }
 
+// The GX domain's parents are RPM resources the rail alone cannot cover: the
+// supply corner (smpb2 s2), the OCMEM-GFX macros (pmco) and the gfx3d RPM
+// clock (clk2). Boots 5-7 proved the rail-ready state is not enough for the GX
+// domain's PWR_ON. A failed link or vote is logged, not fatal: the GDSC poll
+// below is the verdict the boot log will carry either way.
+bool NativeAdreno418::rpmPower()
+{
+    if (rpm_.memory.state != rpm::MemoryState::Empty) {
+        IOLog("NativeAdreno418: the RPM link is already bound (%s)\n",
+              wire::state(rpm_));
+    }
+    if (!wire::bind(rpm_)) {
+        IOLog("NativeAdreno418: the RPM link failed; GX will answer for itself\n");
+        return false;
+    }
+    const bool held = wire::powerVotes(rpm_);
+    native_adreno418_rpm = held ? 1 : 0;
+    return held;
+}
+
 bool NativeAdreno418::gdscOn(uint32_t byteOffset, const char *name)
 {
     const uint32_t before = readMmss(byteOffset);
@@ -438,6 +458,8 @@ bool NativeAdreno418::powerCold()
         return false;
     }
     if (!railUp()) { return false; }
+    checkpoint("rung 2: binding the RPM channel and casting the graphics votes");
+    rpmPower();
     checkpoint("rung 2: un-collapsing the CX domain");
     if (!gdscOn(lumia950::kGdscrCxOffset, "gdsc_oxili_cx")) { return false; }
     checkpoint("rung 2: un-collapsing the GX domain");
