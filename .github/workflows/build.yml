@@ -474,7 +474,8 @@ jobs:
       PYTHONPATH: ${{ github.workspace }}/ci-tools
     steps:
       - uses: actions/checkout@v4
-        path: suzur
+        with:
+          path: suzur
 
       - uses: actions/checkout@v4
         with:
