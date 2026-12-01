@@ -1,9 +1,29 @@
 # GPU: adopting the sheng stack for the Lumia 950 (Adreno 418)
 
-Decision (2026-12-01): the Lumia 950's GPU work builds on the sheng port's GPU
-stack — `drivers/Adreno740`, `drivers/AdrenoMetal` (submodules) and
-`kits/Sm8550Platform` (reference) — instead of growing the hand-rolled
-`NativeAdreno418` alone. The sheng port (Xiaomi Pad 6S Pro, SM8550) has a
+Decision (2026-12-01, revised): the Lumia 950's GPU work has two bases.
+The near-term template is `drivers/NativeAdreno430` — the Xperia Z5 Compact's
+(Adreno 430, the 418's a4xx sibling) driver vendored from
+DankPeng420/UniXNU-suzuran, the only a4xx driver in the UniXNU family proven
+on hardware (CP execution proven, freedreno renders through its msm DRM user
+client). The long-term architecture reference is the sheng port's GPU stack —
+`drivers/Adreno740`, `drivers/AdrenoMetal` (submodules) and
+`kits/Sm8550Platform` — for the matured VM/rings/diagnostics patterns once the
+418 executes commands.
+
+The fork's own `NativeAdreno418` already descends from the TwisstedToast P1
+research tree for this phone (18 of 20 files byte-identical with
+TwisstedToast/UniXNU-lumia950), extended with the in-kernel power provider
+(RPM wire: graphics rail, CX/GX GDSC parents, OCMEM macros, gfx3d clock) that
+both community preflights identified as the missing dependency. The 430
+template supplies what the P1 tree never executed: the a4xx_hw_init register
+branch, the ring/CP_ME_INIT bring-up with a420 PM4/PFP microcode, the
+CP_MEM_WRITE execution proof, and the userspace path (hakios-drm shim →
+freedreno) that renders without Turnip.
+
+Port deltas from the 430 template to this phone: chip id 0x04030000 → the
+device tree's A418 id; gfx3d and branch clocks come from our RPM wire rather
+than the suzuran loader's pre-XNU TrustZone path; OCMEM at 0xfdd00000 with the
+pmco macro votes already measured; MMIO windows per this board's device tree. The sheng port (Xiaomi Pad 6S Pro, SM8550) has a
 hardware-proven runtime path — Metal → AdrenoMetal → metal2vulkan → Turnip →
 Darwin KMD → Adreno740 → A740 — that reached the desktop with composited
 WindowServer, GPU power management, preemption, recovery and diagnostics.
@@ -18,7 +38,7 @@ follows.
 | `drivers/AdrenoMetal` | UniXNU/AdrenoMetal @ bfb49d4e | The Metal bridge: offline accelerator publication, `OfflineMetalWire`, Metal plugin staging, scanout presenter. |
 | `kits/Sm8550Platform` | UniXNU/UniXNU-sm8550-common @ 2dc650ca | Reference for the SoC kit pattern: `ShengGmu`/`ShengGmuCommandDb`/`ShengGmuVotes`, `ShengGpuSmmu`, clocks. Our board supplies the MSM8992 equivalent. |
 
-## The A418 maps onto the sheng interfaces like this
+## The A418 maps onto the sheng interfaces like this (architecture reference)
 
 | sheng piece (A740/SM8550) | Lumia 950 equivalent (A418/MSM8992) | Status in this repo |
 | --- | --- | --- |

@@ -45,6 +45,15 @@ COMPONENTS = {
         "out": "native-aes16",
         "include": ["drivers/NativeAES16"],
     },
+    "NativeAdreno430": {
+        # The Xperia Z5 Compact's GPU (Adreno 430, the 418's a4xx sibling), vendored from
+        # DankPeng420/UniXNU-suzuran as the hardware-proven porting template: CP execution,
+        # the msm DRM user client freedreno talks to, and the a4xx_hw_init A430 branch.
+        # Compiled by recipe, not yet linked into this board's kernel.
+        "sources": ["drivers/NativeAdreno430/NativeAdreno430.cpp"],
+        "out": "native-adreno430",
+        "include": ["drivers/NativeAdreno430"],
+    },
     "NativeAdreno418": {
         # Rung 1 of the GPU: maps the KGSL and MMSS windows, checks the GDSC state
         # and reads the revision registers. The cores hold the decoding, the ring
