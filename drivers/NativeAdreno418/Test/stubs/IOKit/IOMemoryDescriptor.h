@@ -42,7 +42,7 @@ public:
         return static_cast<char *>(slot) + (physical & 0xfff);
     }
     unsigned long getLength() { return bytes; }
-    void release() {}
+    void release() { delete this; }
 
 private:
     unsigned long long physical;
