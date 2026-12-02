@@ -826,15 +826,32 @@ void NativeSdhci::startConsoleLog()
     const bool readHeader = readBlocksPio(logHeaderLba, 1, block);
     IOLockUnlock(gate);
     if (!readHeader) return;
-    if (memcmp(block, kLogMagic, sizeof kLogMagic) == 0 && be32(block + 16) != 0) {
+    // Boots 1-10 wrote the ring fine; from boot 11 on, every boot's log stops at
+    // ~46 s regardless of which binary ran (even the byte-identical booting one).
+    // The stream position advances every boot, so the writes since then have gone
+    // to ever-higher LBAs: the strong suspect is a region there that fails writes
+    // silently. Restart the stream at the position boots 1-10 proved, keeping the
+    // boot counter so history stays readable. nativelogcontinue=1 restores the old
+    // behavior once the ring position question is settled.
+    uint32_t reset = 1;
+    PE_parse_boot_argn("nativelogreset", &reset, sizeof(reset));
+    if (reset || memcmp(block, kLogMagic, sizeof kLogMagic) != 0 || be32(block + 16) == 0) {
+        if (memcmp(block, kLogMagic, sizeof kLogMagic) == 0 && be32(block + 16) != 0) {
+            logBoot = (static_cast<uint32_t>(block[20]) | (static_cast<uint32_t>(block[21]) << 8) |
+                       (static_cast<uint32_t>(block[22]) << 16) | (static_cast<uint32_t>(block[23]) << 24)) + 1;
+        } else {
+            logBoot = 1;
+        }
+        logBootBase = 0;
+        if (reset) {
+            IOLog("NativeSdhci: console log stream restarted at the ring base (boot %u)\n", logBoot);
+        }
+    } else {
         const uint64_t previous = le64(block + 8);
         logBootBase = (previous + lumia950::kLogicalBlockBytes - 1) &
                       ~static_cast<uint64_t>(lumia950::kLogicalBlockBytes - 1);
         logBoot = (static_cast<uint32_t>(block[20]) | (static_cast<uint32_t>(block[21]) << 8) |
                    (static_cast<uint32_t>(block[22]) << 16) | (static_cast<uint32_t>(block[23]) << 24)) + 1;
-    } else {
-        logBootBase = 0;
-        logBoot = 1;
     }
 
     logBuffer = static_cast<uint8_t *>(IOMallocAligned(kMaxTransferBlocks * lumia950::kLogicalBlockBytes, 64));

@@ -605,17 +605,12 @@ void NativeAdreno418::selfTest()
 
 void NativeAdreno418::bringUpThread(void *self, wait_result_t)
 {
-    NativeAdreno418 *driver = static_cast<NativeAdreno418 *>(self);
-    IOSleep(10000);   // NativeTouch and NativeSdhci probe first; their logs settle the console ring
+ NativeAdreno418 *driver = static_cast<NativeAdreno418 *>(self);
+ IOSleep(10000); // NativeTouch and NativeSdhci probe first; their logs settle the console ring
 
-    checkpoint("bring-up: rung 2, cold power");
-    if (!driver->powerCold()) {
-        IOLog("NativeAdreno418: rung 2 failed; rungs 3-6 stay unwritten\n");
-        gpuVerdictPanic("rung 2 failed");
-        driver->release();
-        return;
-    }
-    checkpoint("rung 4: the a418 register program");
+ // Rung 2 already ran synchronously in start() (its result reached the log
+ // window); this thread continues from rung 4.
+ checkpoint("rung 4: the a418 register program");
     if (!driver->commandHardware()) {
         IOLog("NativeAdreno418: the register program failed; the ring is not set up\n");
         gpuVerdictPanic("the register program failed");
@@ -652,6 +647,15 @@ bool NativeAdreno418::start(IOService *provider)
         IOLog("NativeAdreno418: bring-up skipped (nativegpu=0)\n");
         return true;
     }
+    // The console log dies at ~46 s (see NativeSdhci's ring note); the bring-up
+    // thread's 10 s delay put every GPU line after the death window, where no
+    // boot has been able to record it. Rung 2's first probe is synchronous here,
+    // inside the recorded window, so its result reaches the log on every boot;
+    // the rest stays on the thread.
+    IOLog("NativeAdreno418: rung 2 probe, synchronous\n");
+    const bool cold = powerCold();
+    IOLog("NativeAdreno418: rung 2 synchronous result: %s\n", cold ? "cold power complete" : "COLD POWER FAILED");
+    if (!cold) { gpuVerdictPanic("rung 2 synchronous failed"); }
     retain();
     thread_t thread = nullptr;
     if (kernel_thread_start(bringUpThread, this, &thread) != KERN_SUCCESS) {
@@ -660,7 +664,7 @@ bool NativeAdreno418::start(IOService *provider)
         return true;
     }
     thread_deallocate(thread);
-    IOLog("NativeAdreno418: bring-up in 10 s\n");
+    IOLog("NativeAdreno418: bring-up thread running\n");
     return true;
 }
 
