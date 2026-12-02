@@ -680,11 +680,15 @@ bool NativeSdhci::writeLogBlocks(uint64_t lba, uint32_t count, const uint8_t *by
     if (ok) __atomic_fetch_add(&native_sdhci_writes, 1, __ATOMIC_RELAXED);
     IOLockUnlock(gate);
     if (!ok && logging) {
-        // Keep logging armed: the next second's flush retries, and the failure is
-        // recorded in the ring so the reason reaches the medium when writes return.
+        // A boot that loses its log after ~46 s loses everything the GPU bring-up
+        // prints (it runs at ~56 s). The failure reason goes to the console and the
+        // panic path flushes the whole ring — recover + PIO write, bypassing the
+        // gate that the failing normal path uses — so the reason reaches the medium
+        // even though the ordinary flush could not.
         ++logWriteFailures;
-        IOLog("NativeSdhci: console log write at LBA %llu failed (%s), retrying\n",
-              static_cast<unsigned long long>(lba), hostErrorName(host.result().error));
+        panic("NativeSdhci: console log write at LBA %llu failed (%s), failures %u",
+              static_cast<unsigned long long>(lba), hostErrorName(host.result().error),
+              logWriteFailures);
     }
     return ok;
 }
