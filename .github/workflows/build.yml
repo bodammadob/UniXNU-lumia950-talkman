@@ -528,7 +528,11 @@ jobs:
         # the board is missing something real.
         run: |
           mkdir -p "$RUNNER_TEMP/device"
-          rsync -a --exclude .git --exclude build --exclude out ./ "$RUNNER_TEMP/device/"
+          rsync -a --exclude .git --exclude .gitmodules --exclude build --exclude out ./ "$RUNNER_TEMP/device/"
+          # The vendored GPU references (Adreno740/AdrenoMetal/Sm8550Platform) travel as plain
+          # directories; the device-build copy is not a git repository, and a .gitmodules
+          # here makes the base tool try to run git inside it (fatal: not a git repository).
+          rm -f "$RUNNER_TEMP/device/.gitmodules"
           python3 scripts/ci-clear-example.py "$RUNNER_TEMP/device/board.toml"
 
       - name: Select the device and fetch the Apple references
