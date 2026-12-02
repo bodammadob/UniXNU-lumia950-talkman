@@ -1,0 +1,8 @@
+run 46958996338 attempt 1 sha a671fae8090af07650c41e1855e34a3ca2c6ad4a status success
+Wed Dec  2 20:13:45 UTC 2026
+6066: 1413 |                                             "(kcdata_memcpy error: %d, length: %ld)\n",
+6072: 1418 |                                     "(os_reason_alloc_buffer error: %d, kcdata error: %d, length: %ld)\n",
+7523: 1364 |                 IOLog("IOPolledFilePollersSetup for corefile failed with error: 0x%x\n", err);
+149766: 1392 |                 NETEM_LOG(LOG_ERR, "| error: corruption_p %d > %d",
+149777: 1398 |                 NETEM_LOG(LOG_ERR, "| error: duplication_p %d > %d",
+51d1cf33417bc72746bdc3ae5f890f163968e7e1d84798d7e54d4fa909fb8f3f  /Users/runner/work/UniXNU-suzuran/UniXNU-suzuran/out/lumia950/kernel/kernel.macho
