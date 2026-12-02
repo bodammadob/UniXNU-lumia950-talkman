@@ -679,12 +679,11 @@ bool NativeSdhci::writeLogBlocks(uint64_t lba, uint32_t count, const uint8_t *by
     }
     if (ok) __atomic_fetch_add(&native_sdhci_writes, 1, __ATOMIC_RELAXED);
     IOLockUnlock(gate);
-    if (!ok && logging) {
+    if (!ok && logging && !logPanicking) {
         // A boot that loses its log after ~46 s loses everything the GPU bring-up
-        // prints (it runs at ~56 s). The failure reason goes to the console and the
-        // panic path flushes the whole ring — recover + PIO write, bypassing the
-        // gate that the failing normal path uses — so the reason reaches the medium
-        // even though the ordinary flush could not.
+        // prints (it runs at ~56 s). The first failed ordinary write panics: the
+        // panic text and the whole ring then reach the medium through the panic
+        // flush, which bypasses the gate and records what recover reports.
         ++logWriteFailures;
         panic("NativeSdhci: console log write at LBA %llu failed (%s), failures %u",
               static_cast<unsigned long long>(lba), hostErrorName(host.result().error),
@@ -709,10 +708,22 @@ void NativeSdhci::writeLogHeader()
 void NativeSdhci::flushConsoleLog(bool panicking)
 {
     logPanicking = panicking;
-    if (panicking && !card.recover()) return;
     const uint64_t ringBytes = native_console_ring_bytes;
     const uint64_t head = __atomic_load_n(&native_console_ring_head, __ATOMIC_ACQUIRE);
-    if (head == logFlushed) return;
+    if (panicking) {
+        // Boot 24 froze in a panic whose flush never reached the medium: the
+        // recover() bail or the nothing-new check returned before a write was
+        // attempted. While panicking, always attempt the write: recover first,
+        // then write regardless of what recover reports, and record the outcome
+        // in the ring (a panic's console output reaches it directly).
+        const bool recovered = card.recover();
+        IOLog("NativeSdhci: panic flush: recover %s, ring %llu -> %llu\n",
+              recovered ? "ok" : "failed",
+              static_cast<unsigned long long>(logFlushed),
+              static_cast<unsigned long long>(head));
+    } else if (head == logFlushed) {
+        return;
+    }
 
     // The partial block written last time is written again with what has been added to it.
     uint64_t from = logFlushed & ~static_cast<uint64_t>(lumia950::kLogicalBlockBytes - 1);
