@@ -766,8 +766,21 @@ extern "C" void native_panic_flush(void)
 void NativeSdhci::consoleLogThread(void *self, wait_result_t)
 {
     NativeSdhci *driver = static_cast<NativeSdhci *>(self);
+    uint32_t stallSeconds = 0;
     while (driver->logging) {
+        const uint64_t before = __atomic_load_n(&native_console_ring_head, __ATOMIC_ACQUIRE);
         driver->flushConsoleLog();
+        const uint64_t after = __atomic_load_n(&native_console_ring_head, __ATOMIC_ACQUIRE);
+        // The console drain wedging is not a storage failure, but it blinds every
+        // later boot: the GPU bring-up runs inside the blinded window. Panic with
+        // the head state so the panic path (which writes straight through) both
+        // proves the system is alive and lands the ring on the medium.
+        stallSeconds = (after == before && driver->logFlushes > 20) ? stallSeconds + 1 : 0;
+        if (stallSeconds == 30) {
+            panic("NativeSdhci: the console ring stalled for 30 s (head %llu, flushed %llu, "
+                  "flushes %llu, write failures %u)", after, driver->logFlushed,
+                  driver->logFlushes, driver->logWriteFailures);
+        }
         IOSleep(1000);
     }
 }

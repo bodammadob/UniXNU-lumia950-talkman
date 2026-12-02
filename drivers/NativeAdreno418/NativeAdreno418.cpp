@@ -52,10 +52,31 @@ namespace {
 extern "C" bool native_spmi_read(uint8_t slave, uint16_t address, uint8_t *value) __attribute__((weak));
 extern "C" bool native_spmi_write(uint8_t slave, uint16_t address, uint8_t value) __attribute__((weak));
 
+static const char *gLastCheckpoint = "none";
+static uint32_t gCheckpointCount = 0;
+
 void checkpoint(const char *what)
 {
-    IOLog("NativeAdreno418: %s\n", what);
-    IOSleep(2500);   // the console ring reaches the eMMC about once a second; a bus hang would hide this line
+ IOLog("NativeAdreno418: %s\n", what);
+ gLastCheckpoint = what;
+ if (gCheckpointCount < 8) { ++gCheckpointCount; }
+ IOSleep(2500); // the console ring reaches the eMMC about once a second; a bus hang would hide this line
+}
+
+// The console drain wedged around 46 s on every recent boot, so everything the
+// bring-up logs after that never reaches the medium. The panic path writes
+// straight through (bypassing the wedged drain) and its text is the verdict
+// this port needs: how far the bring-up got and what the power state says.
+// Disabled explicitly with gpupanic=0 once the console log is fixed.
+static void gpuVerdictPanic(const char *outcome)
+{
+ uint32_t gpupanic = 1;
+ PE_parse_boot_argn("gpupanic", &gpupanic, sizeof gpupanic);
+ if (!gpupanic) { return; }
+ panic("NativeAdreno418 verdict: %s | last checkpoint: %s | rpm=%u gx=%08x cx=%08x "
+       "polls=%u checkpoints=%u", outcome, gLastCheckpoint, native_adreno418_rpm,
+       native_adreno418_gdscr_gx, native_adreno418_gdscr_cx,
+       native_adreno418_power_polls, gCheckpointCount);
 }
 
 const char *hardwareResultName(HardwareResult result)
@@ -590,21 +611,25 @@ void NativeAdreno418::bringUpThread(void *self, wait_result_t)
     checkpoint("bring-up: rung 2, cold power");
     if (!driver->powerCold()) {
         IOLog("NativeAdreno418: rung 2 failed; rungs 3-6 stay unwritten\n");
+        gpuVerdictPanic("rung 2 failed");
         driver->release();
         return;
     }
     checkpoint("rung 4: the a418 register program");
     if (!driver->commandHardware()) {
         IOLog("NativeAdreno418: the register program failed; the ring is not set up\n");
+        gpuVerdictPanic("the register program failed");
         driver->release();
         return;
     }
     checkpoint("rung 4: ring, microcode and CP start");
     if (!driver->ringAndMicrocode()) {
+        gpuVerdictPanic("ring and microcode failed");
         driver->release();
         return;
     }
     driver->selfTest();
+    gpuVerdictPanic("bring-up finished");
     driver->release();
 }
 
