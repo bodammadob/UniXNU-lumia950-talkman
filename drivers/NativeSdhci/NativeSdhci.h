@@ -123,6 +123,7 @@ private:
     uint64_t logLost = 0;
     uint64_t logFlushes = 0;
     uint32_t logBoot = 0;
+    uint32_t logWriteFailures = 0;   // consecutive failed log writes, retried by the flush thread
     bool     logging = false;
     bool     logPanicking = false;
     uint8_t *logBuffer = nullptr;   // kMaxTransferBlocks * 512 bytes

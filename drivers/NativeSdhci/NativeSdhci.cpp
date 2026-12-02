@@ -669,12 +669,21 @@ bool NativeSdhci::writeLogBlocks(uint64_t lba, uint32_t count, const uint8_t *by
 {
     if (logPanicking) return online && card.writeBlocks(lba, count, bytes);
     IOLockLock(gate);
-    const bool ok = online && card.writeBlocks(lba, count, bytes);
+    bool ok = online && card.writeBlocks(lba, count, bytes);
+    if (!ok && online) {
+        // A transient refusal (the card busy with another user of the controller, a
+        // re-tune after a clock change) must not end a boot's log silently: recover
+        // the card the way the panic path does and try once more.
+        card.recover();
+        ok = card.writeBlocks(lba, count, bytes);
+    }
     if (ok) __atomic_fetch_add(&native_sdhci_writes, 1, __ATOMIC_RELAXED);
     IOLockUnlock(gate);
     if (!ok && logging) {
-        logging = false;
-        IOLog("NativeSdhci: console log write at LBA %llu failed (%s); log stopped\n",
+        // Keep logging armed: the next second's flush retries, and the failure is
+        // recorded in the ring so the reason reaches the medium when writes return.
+        ++logWriteFailures;
+        IOLog("NativeSdhci: console log write at LBA %llu failed (%s), retrying\n",
               static_cast<unsigned long long>(lba), hostErrorName(host.result().error));
     }
     return ok;
@@ -728,6 +737,10 @@ void NativeSdhci::flushConsoleLog(bool panicking)
     }
     logFlushed = head;
     logFlushes++;
+    if (logWriteFailures) {
+        IOLog("NativeSdhci: console log writes returned after %u failures\n", logWriteFailures);
+        logWriteFailures = 0;
+    }
     writeLogHeader();
 }
 
